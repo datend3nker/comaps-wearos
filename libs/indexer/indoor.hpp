@@ -70,6 +70,8 @@ struct FeatureView
   bool m_isPart = false;
   bool m_isArea = false;
   bool m_isIndoor = false;
+  // An indoor feature that's also something else we draw, like a shop or building part
+  bool m_isMixed = false;
   // A transit platform. With a level=* it's considered indoor, even outside a building
   bool m_isPlatform = false;
   bool m_isLeveled = false;

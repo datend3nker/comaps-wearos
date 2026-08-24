@@ -1,5 +1,6 @@
 #include "indexer/indoor.hpp"
 
+#include "indexer/classificator.hpp"
 #include "indexer/feature.hpp"
 #include "indexer/feature_meta.hpp"
 #include "indexer/ftypes_matcher.hpp"
@@ -19,6 +20,11 @@ FeatureView MakeFeatureView(FeatureType & ft, feature::TypesHolder const & types
   f.m_isPart = ftypes::IsBuildingPartChecker::Instance()(types);
   f.m_isBuilding = f.m_isPart || ftypes::IsBuildingChecker::Instance()(types);
   f.m_isIndoor = ftypes::IsIndoorChecker::Instance()(types);
+  f.m_isMixed = f.m_isIndoor && std::any_of(types.begin(), types.end(), [&types](uint32_t t)
+  {
+    return !ftypes::IsIndoorChecker::Instance()(t) &&
+           classif().GetObject(t)->IsDrawableLike(types.GetGeomType(), false /* emptyName */);
+  });
   f.m_isPlatform = ftypes::IsPlatformChecker::Instance()(types);
   f.m_level = ft.GetMetadata(feature::Metadata::FMD_LEVEL);
   f.m_isLeveled = !f.m_level.empty();
@@ -115,9 +121,11 @@ bool Complex::Reaches(m2::RectD const & probe) const
 
 bool Active::Hides(FeatureView const & f) const
 {
+  bool const onlyIndoor = f.m_isIndoor && !f.m_isMixed;
+
   // Rooms and walls stay invisible until you are actually inside a building
   if (m_complex == nullptr)
-    return f.m_isIndoor;
+    return onlyIndoor;
 
   // Keep the complex's outlines, but hide roofs and building parts stacked on top
   if (f.m_isBuilding && !f.m_isIndoor)
@@ -129,7 +137,7 @@ bool Active::Hides(FeatureView const & f) const
   // Indoor content belongs to a complex, which can grow by proximity
   bool const mine = f.m_isIndoor ? m_complex->Owns(f.m_rect) : m_complex->Reaches(f.m_rect);
   if (!mine)
-    return f.m_isIndoor;
+    return onlyIndoor;
 
   return !LevelsContain(f.m_level, m_level);
 }
