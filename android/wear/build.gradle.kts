@@ -9,6 +9,19 @@ java {
     }
 }
 
+// Reuse the launcher icons and logo from the main app instead of duplicating them.
+val appRes = rootProject.layout.projectDirectory.dir("app/src/main/res")
+val appIcons = tasks.register<Sync>("syncAppIcons") {
+    from(appRes) {
+        include("mipmap-*/ic_launcher.png")
+        include("mipmap-anydpi-v26/ic_launcher.xml")
+        include("drawable/ic_launcher_foreground.xml")
+        include("drawable/ic_launcher_foreground_monochrome.xml")
+        include("drawable/ic_logo.xml")
+    }
+    into(layout.buildDirectory.dir("generated/appIcons/res"))
+}
+
 android {
     namespace = "app.comaps.wear"
     compileSdk = providers.gradleProperty("propCompileSdkVersion").get().toInt()
@@ -28,6 +41,10 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("main").res.srcDir(layout.buildDirectory.dir("generated/appIcons/res"))
+    }
+
     buildFeatures {
         compose = true
     }
@@ -44,3 +61,5 @@ dependencies {
     implementation(libs.androidx.wear.compose.material)
     implementation(libs.androidx.wear.compose.foundation)
 }
+
+tasks.named("preBuild") { dependsOn(appIcons) }
