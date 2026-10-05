@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="bg_app_icon_release">#588157</color>
+    <color name="fg_app_icon_white">#fefdf6</color>
+    <color name="fg_app_icon_release">#ccdfca</color>
 </resources>
