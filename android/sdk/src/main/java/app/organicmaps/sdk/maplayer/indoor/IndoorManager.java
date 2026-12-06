@@ -23,13 +23,9 @@ public class IndoorManager
     mListener.setListener(null);
   }
 
-  /**
-   * @param level A floor in the active complex, as reported by getViewportLevels
-   * @return false When no complex is active or the complex has no such floor
-   */
-  public static boolean selectLevel(double level)
+  public static boolean toggleLevel(double level)
   {
-    return nativeSelectLevel(level);
+    return nativeToggleLevel(level);
   }
 
   @NonNull
@@ -41,6 +37,11 @@ public class IndoorManager
   public static double getActiveLevel()
   {
     return nativeGetActiveLevel();
+  }
+
+  public static boolean isOutdoors()
+  {
+    return nativeIsOutdoors();
   }
 
   /**
@@ -57,9 +58,9 @@ public class IndoorManager
   }
 
   private static native void nativeAddListener(@NonNull OnIndoorLevelsChangedListener listener);
-  private static native void nativeRemoveListener();
-  private static native boolean nativeSelectLevel(double level);
+  private static native boolean nativeToggleLevel(double level);
   @NonNull
   private static native double[] nativeGetViewportLevels();
   private static native double nativeGetActiveLevel();
+  private static native boolean nativeIsOutdoors();
 }
