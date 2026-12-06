@@ -151,6 +151,24 @@ UNIT_TEST(IndoorManager_SelectLevelIgnoresUnknownLevels)
   TEST(!manager.IsActive(), ());
 }
 
+UNIT_TEST(IndoorManager_ToggleAndShowFloorWithoutAComplex)
+{
+  classificator::Load();
+
+  Queue background, ui;
+  IndoorManager manager(EmptySource(), background.Runner(), ui.Runner());
+
+  TEST(!manager.ToggleLevel(0.0), ());
+  TEST(!manager.IsOutdoors(), ());
+
+  manager.ShowFloorOf(m2::PointD(0.0, 0.0), {1.0});
+  manager.UpdateViewport(MakeScreen(m2::PointD(0.0, 0.0), 18));
+  background.RunAll();
+  ui.RunAll();
+  TEST(!manager.IsActive(), ());
+  TEST(!manager.GetActive().IsOn(), ());
+}
+
 indoor::FeatureView Room(FeatureID const & id, m2::RectD const & rect, std::string const & level)
 {
   indoor::FeatureView f;
