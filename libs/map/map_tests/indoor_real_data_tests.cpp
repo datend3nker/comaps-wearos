@@ -157,7 +157,7 @@ void CheckPlace(Place const & place)
   {
     feature::TypesHolder const types(ft);
     auto const view = indoor::MakeFeatureView(ft, types, scales::GetUpperScale(), false /* withGeometry */);
-    if (!view.NamesAFloor() || !building->Owns(view))
+    if (!view.BelongsToAFloor() || !building->Owns(view))
       return;
 
     ++leveled;

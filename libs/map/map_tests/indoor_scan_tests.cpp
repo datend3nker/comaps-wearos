@@ -234,7 +234,7 @@ UNIT_TEST(IndoorScan_LevelTaggedPoisContributeFloors)
       MakeRoom(2, c, 0.0005, "0"),
       MakePoi(3, m2::PointD(0.0002, 0.0), "1"),
       MakePoi(4, m2::PointD(-0.0002, 0.0), "2"),
-      // Outside the building, so it names no floor of it.
+      // Outside the building
       MakePoi(5, m2::PointD(0.5, 0.5), "9"),
   };
 
@@ -413,7 +413,7 @@ UNIT_TEST(IndoorScan_LeveledPlatformExtendsTheComplex)
   TEST(b.has_value(), ());
   TEST(b->Contains(beyond), ("the complex includes the platform"));
   TEST(std::find(b->m_levels.begin(), b->m_levels.end(), -2.0) != b->m_levels.end(),
-       ("the platform names a floor of the station"));
+       ("the platform belongs to a floor of the station"));
 }
 
 // A station mapped with no indoor=* at all, just leveled platforms, still counts as indoors

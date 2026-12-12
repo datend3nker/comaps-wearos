@@ -253,12 +253,12 @@ void CollectLevels(Complex & region, ForEachFn const & forEach)
     }
 
     // Like Active::Hides, but without assuming ground floor for unleveled POIs
-    if (!f.NamesAFloor())
+    if (!f.BelongsToAFloor())
       return;
 
     auto const parsed = ParseLevels(f.m_level);
     if (parsed.empty())
-      return;  // No usable level, so it names no floor. Never assume the ground floor.
+      return;  // No usable level, it doesn't belong to a floor. Don't assume ground floor here
 
     if (!region.Owns(f))
       return;
