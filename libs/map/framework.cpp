@@ -2012,8 +2012,7 @@ FeatureID Framework::GetFeatureAtPoint(m2::PointD const & mercator, FeatureMatch
     }
 
     // Don't select things the renderer isn't drawing on this floor.
-    if (indoor.IsOn() &&
-        indoor.Hides(indoor::MakeFeatureView(ft, feature::TypesHolder(ft), scales::GetUpperScale(),
+    if (indoor.Hides(indoor::MakeFeatureView(ft, feature::TypesHolder(ft), scales::GetUpperScale(),
                                              false /* withGeometry */)))
       return;
 
@@ -2151,8 +2150,12 @@ void Framework::ActivateMapSelection()
   auto const & featureId = m_currentPlacePageInfo->GetID();
 
   m_searchMarks.SetSelected(featureId);
-  m_indoorManager.ShowFloorOf(m_currentPlacePageInfo->GetMercator(),
-                              indoor::ParseLevels(m_currentPlacePageInfo->GetMetadata(feature::Metadata::FMD_LEVEL)));
+  // A POI without a level= opens on the ground floor
+  auto levels = indoor::ParseLevels(m_currentPlacePageInfo->GetMetadata(feature::Metadata::FMD_LEVEL));
+  if (levels.empty() && m_currentPlacePageInfo->IsFeature() &&
+      m_currentPlacePageInfo->GetGeomType() == feature::GeomType::Point)
+    levels.push_back(0.0);
+  m_indoorManager.ShowFloorOf(m_currentPlacePageInfo->GetMercator(), levels);
 
   auto const selObj = m_currentPlacePageInfo->GetSelectedObject();
   CHECK_NOT_EQUAL(selObj, df::SelectionShape::OBJECT_EMPTY, ("Empty selections are impossible."));

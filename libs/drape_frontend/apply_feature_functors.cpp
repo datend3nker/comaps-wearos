@@ -542,13 +542,15 @@ void ApplyPointFeature::ExtractCaptionParams(CaptionDefProto const * primaryProt
 
 // Between indoor-level (164) and indoor-room (165)
 double constexpr kIndoorFloorDepth = 164.5;
+// Shift the active floor above the indoor backdrop
+double constexpr kIndoorRaise = kIndoorBackdropDepth - drule::kBaseDepthBgBySize + 1;
 
 double BaseApplyFeature::PriorityToDepth(int priority, drule::TypeT ruleType, double areaDepth) const
 {
   double depth = priority;
 
   if (ruleType == drule::area && m_indoorFloor)
-    return kIndoorFloorDepth;
+    return m_raiseAboveBackdrop ? kIndoorFloorDepth + kIndoorRaise : kIndoorFloorDepth;
 
   if (ruleType == drule::area || ruleType == drule::line)
   {
@@ -568,7 +570,9 @@ double BaseApplyFeature::PriorityToDepth(int priority, drule::TypeT ruleType, do
 
     // Shift the depth according to layer=* value.
     int8_t const layer = m_f.GetLayer();
-    if (layer != feature::LAYER_EMPTY && !m_ignoreLayer)
+    if (m_ignoreLayer && m_raiseAboveBackdrop)
+      depth += kIndoorRaise;
+    else if (layer != feature::LAYER_EMPTY && !m_ignoreLayer && !(m_sinkBelowIndoor && layer > 0))
       depth += layer * drule::kLayerPriorityRange;
 
     // If we need streets, sidewalks, landuse, etc, to appear beneath indoor areas (like a subway terminal)

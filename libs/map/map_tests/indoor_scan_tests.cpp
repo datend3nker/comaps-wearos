@@ -454,4 +454,50 @@ UNIT_TEST(IndoorScan_TinyRoomsWithoutABuildingDoNotActivate)
 
   TEST(!indoor::ScanForActiveComplex(c, Source(features), nullptr).has_value(), ());
 }
+
+// A subway station with a small ground-floor entrance counts as underground
+UNIT_TEST(IndoorScan_StationBelowTheStreetIsUnderground)
+{
+  m2::PointD const c(0.0, 0.0);
+  std::vector<FeatureView> const features = {
+      MakeRoom(1, c, 0.001, "-1"),
+      MakeRoom(2, c, 0.0008, "-2"),
+      MakeRoom(3, m2::PointD(0.0009, 0.0009), 0.0001, "0"),
+  };
+
+  auto const b = indoor::ScanForActiveComplex(c, Source(features), nullptr);
+  TEST(b.has_value(), ());
+  TEST(b->m_underground, ());
+}
+
+// A building with many huge floors underground still doesn't count as underground
+UNIT_TEST(IndoorScan_BuildingWithBasementsIsNotUnderground)
+{
+  m2::PointD const c(0.0, 0.0);
+  std::vector<FeatureView> const features = {
+      MakeBuilding(1, c, 0.001),
+      MakeRoom(2, c, 0.0009, "-1"),
+      MakeRoom(3, c, 0.0009, "-2"),
+      MakeRoom(4, c, 0.0009, "-3"),
+      MakeRoom(5, c, 0.0002, "0"),
+  };
+
+  auto const b = indoor::ScanForActiveComplex(c, Source(features), nullptr);
+  TEST(b.has_value(), ());
+  TEST(!b->m_underground, ());
+}
+
+// A half-underground room covering most of a building-less complex is not underground
+UNIT_TEST(IndoorScan_GroundHallWithoutABuildingIsNotUnderground)
+{
+  m2::PointD const c(0.0, 0.0);
+  std::vector<FeatureView> const features = {
+      MakeRoom(1, c, 0.001, "-1"),
+      MakeRoom(2, c, 0.0009, "-1;0"),
+  };
+
+  auto const b = indoor::ScanForActiveComplex(c, Source(features), nullptr);
+  TEST(b.has_value(), ());
+  TEST(!b->m_underground, ());
+}
 }  // namespace indoor_scan_tests

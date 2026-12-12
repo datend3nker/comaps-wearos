@@ -50,6 +50,9 @@ public:
   void DrawTileNet();
 #endif
 
+  // Show underground complexes as shadows
+  void DrawIndoorShadow();
+
 private:
   void ProcessAreaAndPointStyle(FeatureType & f, Stylist const & s, TInsertShapeFn const & insertShape);
   void ProcessLineStyle(FeatureType & f, Stylist const & s, TInsertShapeFn const & insertShape);

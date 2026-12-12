@@ -36,6 +36,9 @@ struct BuildingOutline;
 
 using TInsertShapeFn = std::function<void(drape_ptr<MapShape> && shape)>;
 
+// Draw a backdrop above every outdoor feature but below the active floor
+double constexpr kIndoorBackdropDepth = drule::kMaxLayeredDepthFg;
+
 class BaseApplyFeature
 {
 public:
@@ -57,6 +60,9 @@ public:
   // Move streets, sidewalk, landuse, etc. beneath indoor features so i.e. subway terminals are visible
   void SinkBelowIndoor() { m_sinkBelowIndoor = true; }
 
+  // Draw the active floor of an underground complex over everything
+  void RaiseAboveBackdrop() { m_raiseAboveBackdrop = true; }
+
 protected:
   void FillCommonParams(CommonOverlayViewParams & p) const;
   double PriorityToDepth(int priority, drule::TypeT ruleType, double areaDepth) const;
@@ -64,6 +70,7 @@ protected:
   bool m_ignoreLayer = false;
   bool m_indoorFloor = false;
   bool m_sinkBelowIndoor = false;
+  bool m_raiseAboveBackdrop = false;
 
   TInsertShapeFn m_insertShape;
   FeatureType & m_f;
