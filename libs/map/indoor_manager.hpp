@@ -100,5 +100,15 @@ private:
   };
   std::optional<PendingFloor> m_pendingFloor;
 
+  // The floor and outdoor state of the last (still nearby) complex we left
+  struct RememberedFloor
+  {
+    FeatureID m_id;
+    m2::RectD m_rect;
+    double m_level = 0.0;
+    bool m_outdoors = false;
+  };
+  std::optional<RememberedFloor> m_rememberedFloor;
+
   std::shared_ptr<indoor::Complex const> m_lastKnownComplex;
 };

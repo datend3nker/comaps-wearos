@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -40,8 +41,8 @@ double constexpr kMaxBuildingRectDeg = 0.1;
 double constexpr kMinIndoorCoverage = 0.05;
 // Below this total area, we won't bother activating indoor mode (apx the size of one house)
 double constexpr kMinComplexAreaM2 = 400.0;
-// Below this number of levels, we won't bother activating indoor mode (TODO: what about big single-story malls?)
-size_t constexpr kMinLevels = 2;
+// Below this many floors the picker has nothing to hide, so we just draw all indoor content
+size_t constexpr kMinFilteredLevels = 2;
 
 // Rounds to the nearest kLevelStep
 double Normalize(double level);
@@ -78,12 +79,17 @@ struct FeatureView
   // layer=*. Buildings above layer 0 are usually treated as decorative
   int8_t m_layer = 0;
   m2::RectD m_rect;
+  // An adjusted "center" when the normal center would be outside the feature
+  std::optional<m2::PointD> m_anchor;
   std::string m_level;
   // Only populated when geometry is actually needed
   std::vector<m2::TriangleD> m_triangles;
 
   // Returns true when this feature names a floor, so complexes and rendering work
   bool NamesAFloor() const { return m_isIndoor || (m_isLeveled && !m_isBuilding); }
+
+  // Use this instead of m_rect.Center() to decide which complex a feature belongs to
+  m2::PointD Anchor() const { return m_anchor ? *m_anchor : m_rect.Center(); }
 };
 
 /**
@@ -110,8 +116,8 @@ struct Complex
   bool ContainsPolygon(std::vector<m2::TriangleD> const & triangles) const;
   // Check whether a shape's geometry actually intersects (not just the bounding boxes)
   bool OverlapsPolygon(std::vector<m2::TriangleD> const & triangles) const;
-  // Check which complex `rect` belongs to, so neighboring rooms don't leak into our view
-  bool Owns(m2::RectD const & rect) const;
+  // Check which complex a feature belongs to, so neighboring rooms don't leak into our view
+  bool Owns(FeatureView const & f) const;
   // Check if `rect` is drawn over this complex at all, regardless of ownership
   bool Reaches(m2::RectD const & rect) const;
 };

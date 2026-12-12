@@ -475,7 +475,7 @@ void RuleDrawer::operator()(FeatureType & f)
     auto const view = indoor::MakeFeatureView(f, types, m_zoomLevel, false /* withGeometry */);
     if (activeIndoor.Hides(view))
       return;
-    useIndoorStyle = view.m_isIndoor && activeIndoor.m_complex->Owns(view.m_rect);
+    useIndoorStyle = view.m_isIndoor && activeIndoor.m_complex->Owns(view);
 
     m_flattenedByIndoor = FlattenedByIndoor(f);
     m_indoorFloor = activeIndoor.DrawsAsFloor(view);
