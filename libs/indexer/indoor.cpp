@@ -30,6 +30,19 @@ public:
   DECLARE_CHECKER_INSTANCE(IsWalkwayChecker);
 };
 
+class IsTrackChecker : public ftypes::BaseChecker
+{
+  IsTrackChecker()
+  {
+    Classificator const & c = classif();
+    for (char const * type : {"funicular", "light_rail", "monorail", "narrow_gauge", "rail", "subway", "tram"})
+      m_types.push_back(c.GetTypeByPath({"railway", type}));
+  }
+
+public:
+  DECLARE_CHECKER_INSTANCE(IsTrackChecker);
+};
+
 // Walkways and platforms with a level or layer other than ground (usually indoor footways)
 bool OffTheGround(FeatureView const & f)
 {
@@ -58,7 +71,8 @@ FeatureView MakeFeatureView(FeatureType & ft, feature::TypesHolder const & types
   });
   f.m_isPlatform = ftypes::IsPlatformChecker::Instance()(types);
   f.m_isWalkway = IsWalkwayChecker::Instance()(types);
-  f.m_isStreet = f.m_isWalkway || ftypes::IsWayChecker::Instance()(types);
+  f.m_isStreet =
+      f.m_isWalkway || ftypes::IsWayChecker::Instance()(types) || IsTrackChecker::Instance()(types);
   f.m_level = ft.GetMetadata(feature::Metadata::FMD_LEVEL);
   f.m_isLeveled = !f.m_level.empty();
   f.m_layer = ft.GetLayer();
@@ -126,6 +140,15 @@ bool TrianglesCross(m2::TriangleD const & x, m2::TriangleD const & y)
         return true;
   return false;
 }
+
+m2::RectD Bounds(m2::TriangleD const & t)
+{
+  m2::RectD box;
+  box.Add(t.p1());
+  box.Add(t.p2());
+  box.Add(t.p3());
+  return box;
+}
 }  // namespace
 
 bool Complex::OverlapsPolygon(std::vector<m2::TriangleD> const & triangles) const
@@ -133,12 +156,13 @@ bool Complex::OverlapsPolygon(std::vector<m2::TriangleD> const & triangles) cons
   if (triangles.empty())
     return false;
 
+  std::vector<m2::RectD> boxes;
+  boxes.reserve(triangles.size());
   m2::RectD other;
   for (auto const & t : triangles)
   {
-    other.Add(t.p1());
-    other.Add(t.p2());
-    other.Add(t.p3());
+    boxes.push_back(Bounds(t));
+    other.Add(boxes.back());
   }
   if (!m_rect.IsIntersect(other))
     return false;
@@ -147,39 +171,28 @@ bool Complex::OverlapsPolygon(std::vector<m2::TriangleD> const & triangles) cons
     if (Contains(t.p1()) || Contains(t.p2()) || Contains(t.p3()))
       return true;
 
-  // Cross-compare all shapes, so one sitting fully inside the other still gets counted
   for (auto const & mine : m_triangles)
   {
-    // Reject early if bounding boxes don't intersect, for speed
-    m2::RectD box;
-    box.Add(mine.p1());
-    box.Add(mine.p2());
-    box.Add(mine.p3());
+    // Reject early if bounding boxes don't intersect, to avoid lag in big complexes
+    m2::RectD const box = Bounds(mine);
     if (!box.IsIntersect(other))
       continue;
 
-    for (auto const & t : triangles)
+    for (size_t i = 0; i < triangles.size(); ++i)
+    {
+      if (!box.IsIntersect(boxes[i]))
+        continue;
+      auto const & t = triangles[i];
+      // Cross-compare both shapes, so one sitting fully inside the other still gets counted
       if (m2::IsPointInsideTriangle(mine.p1(), t.p1(), t.p2(), t.p3()) ||
           m2::IsPointInsideTriangle(mine.p2(), t.p1(), t.p2(), t.p3()) ||
           m2::IsPointInsideTriangle(mine.p3(), t.p1(), t.p2(), t.p3()))
         return true;
-  }
-
-  // Count shapes that cross edge to edge, like a corridor under a long platform roof
-  for (auto const & mine : m_triangles)
-  {
-    m2::RectD box;
-    box.Add(mine.p1());
-    box.Add(mine.p2());
-    box.Add(mine.p3());
-    if (!box.IsIntersect(other))
-      continue;
-
-    for (auto const & t : triangles)
+      // Count shapes that cross edge to edge, like a corridor under a long platform roof
       if (TrianglesCross(mine, t))
         return true;
+    }
   }
-
   return false;
 }
 
@@ -195,11 +208,7 @@ bool Complex::Reaches(m2::RectD const & probe) const
   return std::any_of(m_triangles.begin(), m_triangles.end(), [&probe](m2::TriangleD const & t)
   {
     // Reject early if bounding boxes don't intersect, for speed
-    m2::RectD box;
-    box.Add(t.p1());
-    box.Add(t.p2());
-    box.Add(t.p3());
-    if (!box.IsIntersect(probe))
+    if (!Bounds(t).IsIntersect(probe))
       return false;
     return m2::TriangleIntersectsRect(probe, t.p1(), t.p2(), t.p3());
   });
@@ -228,11 +237,7 @@ bool Complex::CrossedBy(std::vector<m2::PointD> const & line) const
 
     for (auto const & t : m_triangles)
     {
-      m2::RectD box;
-      box.Add(t.p1());
-      box.Add(t.p2());
-      box.Add(t.p3());
-      if (!box.IsIntersect(segment))
+      if (!Bounds(t).IsIntersect(segment))
         continue;
       if (m2::SegmentsIntersect(line[i - 1], line[i], t.p1(), t.p2()) ||
           m2::SegmentsIntersect(line[i - 1], line[i], t.p2(), t.p3()) ||

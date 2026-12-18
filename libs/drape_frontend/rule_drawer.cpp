@@ -495,23 +495,23 @@ void RuleDrawer::operator()(FeatureType & f)
       return;
     useIndoorStyle = view.m_isIndoor && activeIndoor.m_complex->Owns(view);
 
-    // Hide paths that intersect an active indoor complex
+    // If a path intersects an active indoor complex, draw it beneath the complex
+    bool covered = false;
     if (f.GetGeomType() == feature::GeomType::Line && !ftypes::IsIsolineChecker::Instance()(types) &&
         !IsBoundary(types) && activeIndoor.m_complex->m_rect.IsIntersect(f.GetLimitRect(m_zoomLevel)))
     {
       std::vector<m2::PointD> line;
       f.ForEachPoint([&line](m2::PointD const & p) { line.push_back(p); }, m_zoomLevel);
-      if (activeIndoor.Covers(view, line))
-        return;
+      covered = activeIndoor.Covers(view, line);
     }
 
-    m_flattenedByIndoor = FlattenedByIndoor(f);
+    bool const raised = view.m_layer > 0 && !view.m_isIndoor && !view.m_isLeveled && !view.m_isBuilding; // early skip
+    m_flattenedByIndoor = (raised || (view.m_isBuilding && m_context->Is3dBuildingsEnabled())) && FlattenedByIndoor(f);
     // Hide non-indoor areas that overlap an active indoor complex (overpasses, canopies, etc)
-    if (m_flattenedByIndoor && view.m_layer > 0 && !view.m_isIndoor && !view.m_isLeveled && !view.m_isBuilding &&
-        f.GetID() != activeIndoor.m_complex->m_id)
+    if (m_flattenedByIndoor && raised && f.GetID() != activeIndoor.m_complex->m_id)
       return;
     m_indoorFloor = activeIndoor.DrawsAsFloor(view);
-    m_sinkBelowIndoor = activeIndoor.Sinks(view);
+    m_sinkBelowIndoor = covered || activeIndoor.Sinks(view);
     m_ignoreLayerForIndoor = activeIndoor.IgnoresLayer(view);
   }
   else if (activeIndoor.m_nearby && activeIndoor.m_nearby->m_rect.IsIntersect(f.GetLimitRect(m_zoomLevel)) &&

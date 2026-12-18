@@ -167,7 +167,7 @@ struct Active
   // Check for streets, sidewalks, and landuse, which might otherwise cover underground rooms.
   bool Sinks(FeatureView const & f) const;
 
-  // Check for lines crossing the complex, hidden on every floor except street level roads and paths on the ground floor
+  // Check for lines crossing the complex (drawn beneath it except when ground/street level)
   bool Covers(FeatureView const & f, std::vector<m2::PointD> const & line) const;
 };
 }  // namespace indoor
