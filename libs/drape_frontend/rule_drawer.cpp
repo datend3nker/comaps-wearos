@@ -385,14 +385,9 @@ void RuleDrawer::ProcessLineStyle(FeatureType & f, Stylist const & s, TInsertSha
     std::vector<m2::SharedSpline> clippedSplines;
 
     auto const metalineSpline = m_context->GetMetalineManager()->GetMetaline(f.GetID());
-    auto const & activeIndoor = m_context->GetIndoor();
-    if (
-        // There is no metaline for this feature, or
-        metalineSpline.IsNull() ||
-        // The metaline crosses an active indoor complex
-        (activeIndoor.IsOn() && activeIndoor.m_complex->CrossedBy(metalineSpline->GetPath()))
-    ) {
-      // Generate text/shields by this feature's geometry, instead of the metaline
+    if (metalineSpline.IsNull())
+    {
+      // There is no metaline for this feature.
       clippedSplines = applyGeom.GetClippedSplines();
     }
     else if (m_usedMetalines.insert(metalineSpline.Get()).second)
