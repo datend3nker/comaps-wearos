@@ -2326,37 +2326,73 @@ FeatureID Framework::FindBuildingAtPoint(m2::PointD const & mercator) const
   return featureId;
 }
 
-FeatureID Framework::FindIndoorAreaAtPoint(m2::PointD const & mercator) const
+FeatureID Framework::FindIndoorFeatureAtPoint(m2::PointD const & mercator) const
 {
   auto const indoor = m_indoorManager.GetActive();
   if (!indoor.IsOn())
     return {};
 
-  FeatureID featureId;
-  double smallest = std::numeric_limits<double>::max();
   constexpr int kScale = scales::GetUpperScale();
-  m2::RectD const rect = mercator::RectByCenterXYAndSizeInMeters(mercator, 1.1);
+  int const drawScale = GetDrawScale();
+  static uint32_t const kWallType = classif().GetTypeByPath({"indoor", "wall"});
+
+  double lineReachMeters = 0.0;
+  if (m_drapeEngine != nullptr)
+  {
+    // A half-fingertip-width reach should be good enough
+    double const reachPx = df::VisualParams::Instance().GetTouchRectRadius() / 2.0;
+    double const reachMercator = reachPx * m_currentModelView.GetScale();
+    lineReachMeters = mercator::DistanceOnEarth(mercator, mercator + m2::PointD(reachMercator, 0.0));
+  }
+
+  FeatureID lineId;
+  double nearestLine = lineReachMeters;
+  FeatureID areaId;
+  double smallestArea = std::numeric_limits<double>::max();
+  m2::RectD const rect = mercator::RectByCenterXYAndSizeInMeters(mercator, std::max(1.1, 2.0 * lineReachMeters));
   m_featuresFetcher.ForEachFeature(rect, [&](FeatureType & ft)
   {
-    if (ft.GetGeomType() != feature::GeomType::Area)
+    auto const geomType = ft.GetGeomType();
+    if (geomType == feature::GeomType::Point)
       return;
     feature::TypesHolder const types(ft);
-    if (!ftypes::IsIndoorChecker::Instance()(types) && !ftypes::IsPlatformChecker::Instance()(types))
-      return;
     m2::RectD const limit = ft.GetLimitRect(kScale);
+    if (geomType == feature::GeomType::Line)
+    {
+      if (lineReachMeters == 0.0 || types.Has(kWallType))
+        return;
+      auto const range = feature::GetDrawableScaleRangeForRules(types, feature::RULE_LINE);
+      if (range.first < 0 || drawScale < range.first)
+        return;
+      auto const view = indoor::MakeFeatureView(ft, types, kScale, false /* withGeometry */);
+      if (!view.BelongsToAFloor() || indoor.Hides(view))
+        return;
+      double const distance = feature::GetMinDistanceMeters(ft, mercator);
+      if (distance <= nearestLine)
+      {
+        nearestLine = distance;
+        lineId = ft.GetID();
+      }
+      return;
+    }
+
     double const size = limit.SizeX() * limit.SizeY();
-    if (size >= smallest || !limit.IsPointInside(mercator))
+    if (size >= smallestArea || !limit.IsPointInside(mercator))
+      return;
+    if (!ftypes::IsIndoorChecker::Instance()(types) && !ftypes::IsPlatformChecker::Instance()(types))
       return;
     auto const view = indoor::MakeFeatureView(ft, types, kScale, false /* withGeometry */);
     if (!(view.m_isIndoor || indoor.DrawsAsFloor(view)) || indoor.Hides(view))
       return;
     if (feature::GetMinDistanceMeters(ft, mercator) == 0.0)
     {
-      smallest = size;
-      featureId = ft.GetID();
+      smallestArea = size;
+      areaId = ft.GetID();
     }
   }, kScale);
-  return featureId;
+
+  // Lines take priority over areas
+  return lineId.IsValid() ? lineId : areaId;
 }
 
 void Framework::BuildTrackPlacePage(Track::TrackSelectionInfo const & trackSelectionInfo, place_page::Info & info)
@@ -2436,7 +2472,7 @@ place_page::Info Framework::BuildPlacePageInfo(place_page::BuildInfo const & bui
   bool isBuildingSelected = false;
   if (isFeatureMatchingEnabled && !selectedFeature.IsValid())
   {
-    selectedFeature = FindIndoorAreaAtPoint(buildInfo.m_mercator);
+    selectedFeature = FindIndoorFeatureAtPoint(buildInfo.m_mercator);
     if (!selectedFeature.IsValid())
       selectedFeature = FindBuildingAtPoint(buildInfo.m_mercator);
     isBuildingSelected = selectedFeature.IsValid();
