@@ -89,7 +89,8 @@ void IndoorManager::UpdateViewport(ScreenBase const & screen)
     return;
   }
 
-  ScheduleScan(screen.GetOrg());
+  // We use screen Center instead of GetOrg because 3D tilting skews the "center"
+  ScheduleScan(screen.PtoG(screen.P3dtoP(screen.PixelRectIn3d().Center())));
 }
 
 void IndoorManager::SetSuspended(bool suspended)
