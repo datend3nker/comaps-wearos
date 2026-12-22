@@ -69,6 +69,7 @@ FeatureView MakeFeatureView(FeatureType & ft, feature::TypesHolder const & types
     return !ftypes::IsIndoorChecker::Instance()(t) &&
            classif().GetObject(t)->IsDrawableLike(types.GetGeomType(), false /* emptyName */);
   });
+  f.m_isCorridor = ftypes::IsCorridorChecker::Instance()(types);
   f.m_isPlatform = ftypes::IsPlatformChecker::Instance()(types);
   f.m_isWalkway = IsWalkwayChecker::Instance()(types);
   f.m_isStreet =
@@ -251,6 +252,9 @@ bool Complex::CrossedBy(std::vector<m2::PointD> const & line) const
 bool Active::Hides(FeatureView const & f) const
 {
   bool const onlyIndoor = f.m_isIndoor && !f.m_isMixed;
+
+  if (!m_enabled)
+    return onlyIndoor || f.m_isCorridor;
 
   // Non-ground-level indoor walkways are invisible outside indoor mode
   if (m_complex == nullptr)

@@ -139,6 +139,26 @@ UNIT_TEST(IndoorManager_SuspendedStopsScanningAndResumes)
   TEST(background.Empty(), ("no rescan when nothing changed"));
 }
 
+UNIT_TEST(IndoorManager_DisabledStopsScanningAndResumes)
+{
+  classificator::Load();
+
+  Queue background, ui;
+  IndoorManager manager(EmptySource(), background.Runner(), ui.Runner());
+
+  manager.SetEnabled(false);
+  manager.UpdateViewport(MakeScreen(m2::PointD(0.0, 0.0), 18));
+  manager.SetSuspended(true);
+  manager.SetSuspended(false);
+  manager.Invalidate();
+  TEST(background.Empty(), ("no scan may be queued while disabled"));
+  TEST(!manager.GetActive().m_enabled, ());
+
+  manager.SetEnabled(true);
+  TEST(!background.Empty(), ("enabling should scan the current viewport"));
+  TEST(manager.GetActive().m_enabled, ());
+}
+
 // Ignore invalid levels
 UNIT_TEST(IndoorManager_SelectLevelIgnoresUnknownLevels)
 {
@@ -468,6 +488,42 @@ UNIT_TEST(IndoorFilter_UnleveledPointsStandOnTheGroundFloor)
   TEST(indoor::Active({complex, 1.0}).Hides(bench), ("not repeated on every floor"));
   TEST(!indoor::Active({complex, 1.0}).Hides(away), ("outside the complex it's ordinary map content"));
   TEST(!indoor::Active().Hides(bench), ());
+}
+
+UNIT_TEST(IndoorFilter_KeepsMixedFeaturesOutsideTheComplex)
+{
+  auto part = Room(FeatureID(MwmSet::MwmId(), 9), m2::RectD(5.0, 5.0, 5.5, 5.5), "3;4");
+  part.m_isBuilding = true;
+  part.m_isPart = true;
+  part.m_isMixed = true;
+
+  TEST(!indoor::Active().Hides(part), ());
+  TEST(!indoor::Active(UnitComplex(), 1.0).Hides(part), ("part of a building beside the active complex"));
+
+  indoor::Active disabled;
+  disabled.m_enabled = false;
+  TEST(!disabled.Hides(part), ());
+}
+
+UNIT_TEST(IndoorFilter_DisabledHidesOnlyIndoorTypesAndCorridors)
+{
+  indoor::Active disabled;
+  disabled.m_enabled = false;
+
+  indoor::FeatureView corridor;
+  corridor.m_isCorridor = true;
+  TEST(disabled.Hides(corridor), ());
+  TEST(!indoor::Active().Hides(corridor), ());
+
+  indoor::FeatureView room;
+  room.m_isIndoor = true;
+  TEST(disabled.Hides(room), ());
+
+  indoor::FeatureView leveledSteps;
+  leveledSteps.m_isWalkway = true;
+  leveledSteps.m_isLeveled = true;
+  leveledSteps.m_level = "-1";
+  TEST(!disabled.Hides(leveledSteps), ());
 }
 
 // In outdoor mode, nearby non-ground-level indoor walkways are hidden

@@ -50,4 +50,17 @@ JNIEXPORT jdouble JNICALL Java_app_organicmaps_sdk_maplayer_indoor_IndoorManager
   CHECK(g_framework, ("Framework isn't created yet!"));
   return g_framework->NativeFramework()->GetIndoorManager().GetActiveLevelValue();
 }
+
+JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_maplayer_indoor_IndoorManager_nativeIsEnabled(JNIEnv *, jclass)
+{
+  CHECK(g_framework, ("Framework isn't created yet!"));
+  return static_cast<jboolean>(g_framework->NativeFramework()->LoadIndoorMapping());
+}
+
+JNIEXPORT void JNICALL Java_app_organicmaps_sdk_maplayer_indoor_IndoorManager_nativeSetEnabled(JNIEnv *, jclass,
+                                                                                               jboolean enabled)
+{
+  CHECK(g_framework, ("Framework isn't created yet!"));
+  g_framework->NativeFramework()->SetIndoorMapping(static_cast<bool>(enabled));
+}
 }

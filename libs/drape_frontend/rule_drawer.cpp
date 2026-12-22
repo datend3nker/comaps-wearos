@@ -509,6 +509,10 @@ void RuleDrawer::operator()(FeatureType & f)
     m_sinkBelowIndoor = covered || activeIndoor.Sinks(view);
     m_ignoreLayerForIndoor = activeIndoor.IgnoresLayer(view);
   }
+  else if (!activeIndoor.m_enabled && ftypes::IsCorridorChecker::Instance()(types))
+  {
+    return;
+  }
   else if (activeIndoor.m_nearby && activeIndoor.m_nearby->m_rect.IsIntersect(f.GetLimitRect(m_zoomLevel)) &&
            activeIndoor.Hides(indoor::MakeFeatureView(f, types, m_zoomLevel, false /* withGeometry */)))
   {

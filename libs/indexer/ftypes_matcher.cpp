@@ -476,6 +476,11 @@ IsIndoorChecker::IsIndoorChecker() : BaseChecker(1 /* level */)
   m_types.push_back(classif().GetTypeByPath({"indoor"}));
 }
 
+IsCorridorChecker::IsCorridorChecker()
+{
+  m_types.push_back(classif().GetTypeByPath({"highway", "corridor"}));
+}
+
 IsBuildingHasPartsChecker::IsBuildingHasPartsChecker() : BaseChecker(2 /* level */)
 {
   m_types.push_back(classif().GetTypeByPath({"building", "has_parts"}));

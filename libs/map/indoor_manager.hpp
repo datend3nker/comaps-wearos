@@ -53,6 +53,8 @@ public:
   void Invalidate();
   // Set true to drop any active complex and refuses to scan until unsuspended.
   void SetSuspended(bool suspended);
+  // Set false to entirely disable indoor mapping
+  void SetEnabled(bool enabled);
 
   bool IsActive() const { return m_complex != nullptr; }
   std::vector<double> GetViewportLevels() const;
@@ -85,6 +87,7 @@ private:
   std::atomic<uint64_t> m_generation{0};
   // Scans run on a thread that outlives this object, so they hold a handle instead of "this."
   std::shared_ptr<IndoorManager *> m_alive;
+  bool m_enabled = true;
   bool m_suspended = false;
   bool m_scanInFlight = false;
   std::optional<m2::PointD> m_pendingScanCenter;

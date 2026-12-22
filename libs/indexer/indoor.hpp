@@ -77,6 +77,7 @@ struct FeatureView
   bool m_isIndoor = false;
   // An indoor feature that's also something else we draw, like a shop or building part
   bool m_isMixed = false;
+  bool m_isCorridor = false;
   bool m_isWalkway = false;
   bool m_isStreet = false;
   // A transit platform. With a level=* it's considered indoor, even outside a building
@@ -148,6 +149,8 @@ struct Active
   std::shared_ptr<Complex const> m_shadow;
   // The complex under the viewport while indoor mode is off, for hiding walkways etc
   std::shared_ptr<Complex const> m_nearby;
+  // False if the user disables indoor mapping
+  bool m_enabled = true;
 
   // Check first. The methods below shouldn't fail with indoor mode off, but this is faster.
   bool IsOn() const { return m_complex != nullptr; }

@@ -870,6 +870,9 @@ public:
   void SetFontScaleFactor(double scaleFactor);
   double LoadFontScaleFactor();
 
+  bool LoadIndoorMapping();
+  void SetIndoorMapping(bool enabled);
+
   bool LoadAutoZoom();
   void AllowAutoZoom(bool allowAutoZoom);
   void SaveAutoZoom(bool allowAutoZoom);

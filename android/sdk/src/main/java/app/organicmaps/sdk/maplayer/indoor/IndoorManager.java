@@ -44,6 +44,16 @@ public class IndoorManager
     return nativeIsOutdoors();
   }
 
+  public static boolean isEnabled()
+  {
+    return nativeIsEnabled();
+  }
+
+  public static void setEnabled(boolean enabled)
+  {
+    nativeSetEnabled(enabled);
+  }
+
   /**
    * @param level A floor number, half-steps allowed
    * @return The floor as the device locale writes it, like "-1" or "1,5"
@@ -63,4 +73,6 @@ public class IndoorManager
   private static native double[] nativeGetViewportLevels();
   private static native double nativeGetActiveLevel();
   private static native boolean nativeIsOutdoors();
+  private static native boolean nativeIsEnabled();
+  private static native void nativeSetEnabled(boolean enabled);
 }

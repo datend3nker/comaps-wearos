@@ -65,6 +65,9 @@ IndoorManager::~IndoorManager()
 void IndoorManager::SetDrapeEngine(ref_ptr<df::DrapeEngine> engine)
 {
   m_drapeEngine.Set(engine);
+
+  if (!m_enabled)
+    PushToDrape();
 }
 
 void IndoorManager::SetLevelsListener(LevelsChangedFn const & fn)
@@ -80,7 +83,7 @@ void IndoorManager::UpdateViewport(ScreenBase const & screen)
     m_rememberedFloor.reset();
 
   int const zoom = df::GetDrawTileScale(screen);
-  if (m_suspended || zoom < indoor::kMinZoom)
+  if (!m_enabled || m_suspended || zoom < indoor::kMinZoom)
   {
     ++m_generation;
     m_pendingScanCenter.reset();
@@ -101,6 +104,22 @@ void IndoorManager::SetSuspended(bool suspended)
   m_suspended = suspended;
   if (m_currentModelView)
     UpdateViewport(*m_currentModelView);
+}
+
+void IndoorManager::SetEnabled(bool enabled)
+{
+  if (m_enabled == enabled)
+    return;
+
+  m_enabled = enabled;
+  Invalidate();
+  if (!m_enabled)
+  {
+    m_pendingFloor.reset();
+    m_rememberedFloor.reset();
+    m_lastKnownComplex.reset();
+  }
+  PushToDrape();
 }
 
 void IndoorManager::Invalidate()
@@ -160,7 +179,7 @@ bool IndoorManager::ToggleLevel(double level)
 void IndoorManager::ShowFloorOf(m2::PointD const & point, std::vector<double> const & levels)
 {
   m_pendingFloor.reset();
-  if (levels.empty())
+  if (!m_enabled || levels.empty())
     return;
 
   m_pendingFloor = PendingFloor{point, levels};
@@ -335,7 +354,10 @@ indoor::Active IndoorManager::GetActive() const
 {
   bool const belowGround = !m_outdoors && m_activeLevel < 0.0;
   auto shadow = m_complex && (m_complex->m_underground || belowGround) ? m_complex : nullptr;
-  return {m_outdoors ? nullptr : m_complex, m_activeLevel, std::move(shadow), m_outdoors ? m_complex : nullptr};
+  indoor::Active active(m_outdoors ? nullptr : m_complex, m_activeLevel, std::move(shadow),
+                        m_outdoors ? m_complex : nullptr);
+  active.m_enabled = m_enabled;
+  return active;
 }
 
 void IndoorManager::PushToDrape()

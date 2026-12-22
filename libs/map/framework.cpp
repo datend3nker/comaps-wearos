@@ -133,6 +133,7 @@ std::string_view constexpr kOutdoorKey = "HasOutdoorLayer";
 std::string_view constexpr kTrafficSimplifiedColorsKey = "TrafficSimplifiedColors";
 std::string_view constexpr kLargeFontsSize = "LargeFontsSize";
 std::string_view constexpr kFontScaleFactor = "FontScaleFactor";
+std::string_view constexpr kIndoorMappingKey = "IndoorMapping";
 std::string_view constexpr kPreferredGraphicsAPI = "PreferredGraphicsAPI";
 std::string_view constexpr kShowDebugInfo = "DebugInfo";
 std::string_view constexpr kScreenViewport = "ScreenClipRect";
@@ -459,6 +460,7 @@ Framework::Framework(FrameworkParams const & params, bool loadMaps)
   // m_trafficManager.SetSimplifiedColorScheme(LoadTrafficSimplifiedColors());
 
   m_isolinesManager.SetEnabled(HasContourLinesLayer());
+  m_indoorManager.SetEnabled(LoadIndoorMapping());
 
   InitTransliteration();
   LOG(LDEBUG, ("Transliterators initialized"));
@@ -2753,6 +2755,20 @@ void Framework::SetFontScaleFactor(double scaleFactor)
   m_drapeEngine->SetFontScaleFactor(scaleFactor);
 
   InvalidateRect(GetCurrentViewport());
+}
+
+bool Framework::LoadIndoorMapping()
+{
+  bool enabled;
+  if (!settings::Get(kIndoorMappingKey, enabled))
+    enabled = true;
+  return enabled;
+}
+
+void Framework::SetIndoorMapping(bool enabled)
+{
+  settings::Set(kIndoorMappingKey, enabled);
+  m_indoorManager.SetEnabled(enabled);
 }
 
 bool Framework::LoadTrafficSimplifiedColors()
