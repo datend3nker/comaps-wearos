@@ -2852,6 +2852,7 @@ void Framework::SwitchToMapMode(MapMode const mapMode, bool const shouldAlwaysRe
     return;
 
   MapStyle mapStyle = GetMapStyle();
+  bool const hasOutdoorLayer = HasOutdoorLayer();
 
   string mapModeValue = "Default";
   switch (mapMode)
@@ -2859,11 +2860,11 @@ void Framework::SwitchToMapMode(MapMode const mapMode, bool const shouldAlwaysRe
   case MapMode::Cycling:
     mapModeValue = "Cycling";
     if (MapStyleIsDark(mapStyle))
-      if (MapStyleIsOutdoor(mapStyle))
+      if (hasOutdoorLayer)
         mapStyle = MapStyleCyclingOutdoorDark;
       else
         mapStyle = MapStyleCyclingDark;
-    else if (MapStyleIsOutdoor(mapStyle))
+    else if (hasOutdoorLayer)
       mapStyle = MapStyleCyclingOutdoorLight;
     else
       mapStyle = MapStyleCyclingLight;
@@ -2871,11 +2872,11 @@ void Framework::SwitchToMapMode(MapMode const mapMode, bool const shouldAlwaysRe
   case MapMode::Driving:
     mapModeValue = "Driving";
     if (MapStyleIsDark(mapStyle))
-      if (MapStyleIsOutdoor(mapStyle))
+      if (hasOutdoorLayer)
         mapStyle = MapStyleDrivingOutdoorDark;
       else
         mapStyle = MapStyleDrivingDark;
-    else if (MapStyleIsOutdoor(mapStyle))
+    else if (hasOutdoorLayer)
       mapStyle = MapStyleDrivingOutdoorLight;
     else
       mapStyle = MapStyleDrivingLight;
@@ -2883,11 +2884,11 @@ void Framework::SwitchToMapMode(MapMode const mapMode, bool const shouldAlwaysRe
   case MapMode::PublicTransport:
     mapModeValue = "PublicTransport";
     if (MapStyleIsDark(mapStyle))
-      if (MapStyleIsOutdoor(mapStyle))
+      if (hasOutdoorLayer)
         mapStyle = MapStylePublicTransportOutdoorDark;
       else
         mapStyle = MapStylePublicTransportDark;
-    else if (MapStyleIsOutdoor(mapStyle))
+    else if (hasOutdoorLayer)
       mapStyle = MapStylePublicTransportOutdoorLight;
     else
       mapStyle = MapStylePublicTransportLight;
@@ -2895,11 +2896,11 @@ void Framework::SwitchToMapMode(MapMode const mapMode, bool const shouldAlwaysRe
   case MapMode::Default:
     mapModeValue = "Default";
     if (MapStyleIsDark(mapStyle))
-      if (MapStyleIsOutdoor(mapStyle))
+      if (hasOutdoorLayer)
         mapStyle = MapStyleOutdoorsDark;
       else
         mapStyle = MapStyleDefaultDark;
-    else if (MapStyleIsOutdoor(mapStyle))
+    else if (hasOutdoorLayer)
       mapStyle = MapStyleOutdoorsLight;
     else
       mapStyle = MapStyleDefaultLight;
@@ -2911,11 +2912,11 @@ void Framework::SwitchToMapMode(MapMode const mapMode, bool const shouldAlwaysRe
                    static_cast<int>(mapMode)));
     mapModeValue = "Walking";
     if (MapStyleIsDark(mapStyle))
-      if (MapStyleIsOutdoor(mapStyle))
+      if (hasOutdoorLayer)
         mapStyle = MapStyleWalkingOutdoorDark;
       else
         mapStyle = MapStyleWalkingDark;
-    else if (MapStyleIsOutdoor(mapStyle))
+    else if (hasOutdoorLayer)
       mapStyle = MapStyleWalkingOutdoorLight;
     else
       mapStyle = MapStyleWalkingLight;
