@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.organicmaps.sdk.util.ConnectionState
+import app.organicmaps.sdk.DownloadResourcesLegacyActivity as WorldMaps
 import app.organicmaps.sdk.Framework
 import app.organicmaps.sdk.Router
 import app.organicmaps.sdk.bookmarks.data.FeatureId
@@ -62,6 +64,7 @@ object Standalone {
                 MapManager.nativeSubscribe(storage)
                 SearchEngine.INSTANCE.addListener(search)
                 RoutingController.get().attach(routing)
+                if (WorldMaps.nativeGetBytesToDownload() > 0) missing = Region(WORLD, WORLD_NAME, null, false)
                 resume()
             }
         } catch (e: Exception) {
@@ -103,6 +106,7 @@ object Standalone {
     }
 
     private fun checkRegion(at: Location) {
+        if (missing?.id == WORLD) return
         val id = MapManager.nativeFindCountry(at.latitude, at.longitude)
         if (id.isNullOrEmpty() || MapManager.nativeGetStatus(id) in PRESENT) {
             if (missing?.percent == null) missing = null
@@ -114,7 +118,28 @@ object Standalone {
     fun download() {
         val region = missing ?: return
         missing = region.copy(percent = 0, failed = false)
-        MapManager.startDownload(region.id)
+        // The button said so: the engine otherwise refuses to download over mobile data.
+        if (ConnectionState.INSTANCE.isMobileConnected) MapManager.nativeEnableDownloadOn3g()
+        if (region.id == WORLD) downloadWorld() else MapManager.startDownload(region.id)
+    }
+
+    /** The engine needs the world overview maps before it can fetch any region. */
+    private fun downloadWorld() {
+        val total = WorldMaps.nativeGetBytesToDownload()
+        val listener = object : WorldMaps.Listener {
+            override fun onProgress(bytesDownloaded: Int) {
+                missing = missing?.copy(percent = (100L * bytesDownloaded / total.coerceAtLeast(1)).toInt())
+            }
+
+            override fun onFinish(errorCode: Int) {
+                when {
+                    errorCode != WorldMaps.ERR_DOWNLOAD_SUCCESS -> missing = missing?.copy(percent = null, failed = true)
+                    // One file per call.
+                    WorldMaps.nativeStartNextFileDownload(this) == WorldMaps.ERR_NO_MORE_FILES -> missing = null
+                }
+            }
+        }
+        if (WorldMaps.nativeStartNextFileDownload(listener) == WorldMaps.ERR_NO_MORE_FILES) missing = null
     }
 
     private val storage = object : MapManager.StorageCallback {
@@ -216,5 +241,7 @@ object Standalone {
 
     private const val TAG = "Standalone"
     private const val MAX_RESULTS = 15
+    private const val WORLD = ""
+    private const val WORLD_NAME = "World map"
     private val PRESENT = setOf(CountryItem.STATUS_DONE, CountryItem.STATUS_UPDATABLE)
 }

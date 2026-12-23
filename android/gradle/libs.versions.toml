@@ -37,6 +37,7 @@ androidxLifecycleProcess = "2.9.4" # 2.10 requires minSDK 23
 androidxComposeBom = "2025.11.01"
 androidxActivityCompose = "1.13.0"
 androidxWearCompose = "1.6.2"
+androidxWearInput = "1.1.0"
 
 [libraries]
 google-guava = { module = "com.google.guava:guava", version.ref = "googleGuava" }
@@ -82,6 +83,7 @@ androidx-compose-ui-text = { group = "androidx.compose.ui", name = "ui-text" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivityCompose" }
 androidx-wear-compose-material = { module = "androidx.wear.compose:compose-material", version.ref = "androidxWearCompose" }
 androidx-wear-compose-foundation = { module = "androidx.wear.compose:compose-foundation", version.ref = "androidxWearCompose" }
+androidx-wear-input = { module = "androidx.wear:wear-input", version.ref = "androidxWearInput" }
 
 [plugins]
 android-library= { id = "com.android.library", version.ref = "androidGradlePlugin" }

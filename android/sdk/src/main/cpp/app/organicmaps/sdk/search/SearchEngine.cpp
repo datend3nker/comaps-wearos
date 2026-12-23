@@ -14,6 +14,7 @@
 #include "platform/network_policy.hpp"
 
 #include "geometry/distance_on_sphere.hpp"
+#include "geometry/mercator.hpp"
 
 #include "base/assert.hpp"
 #include "base/logging.hpp"
@@ -280,7 +281,11 @@ JNIEXPORT jboolean JNICALL Java_app_organicmaps_sdk_search_SearchEngine_nativeRu
                                         {},  // default timeout
                                         static_cast<bool>(isCategory),
                                         bind(&OnResults, _1, _2, timestamp, false, hasPosition, lat, lon)};
-  bool const searchStarted = g_framework->NativeFramework()->GetSearchAPI().SearchEverywhere(std::move(params));
+  auto & searchApi = g_framework->NativeFramework()->GetSearchAPI();
+  // Search waits for a viewport. Without a drawn map (on a watch) none ever comes, so use the surroundings.
+  if (!g_framework->IsDrapeEngineCreated() && hasPosition)
+    searchApi.OnViewportChanged(mercator::RectByCenterXYAndSizeInMeters(mercator::FromLatLon(lat, lon), 20000));
+  bool const searchStarted = searchApi.SearchEverywhere(std::move(params));
   if (searchStarted)
     g_queryTimestamp = timestamp;
   return searchStarted;
