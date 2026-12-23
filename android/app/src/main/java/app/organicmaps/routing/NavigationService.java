@@ -318,7 +318,7 @@ public class NavigationService extends Service implements LocationListener
 
     RoutingController.get().updateCachedRoutingInfo(routingInfo);
     if (mWearLink != null)
-      mWearLink.update(NavState.from(routingInfo, Router.get() == Router.Pedestrian));
+      mWearLink.update(NavState.from(routingInfo, Router.get(), RoutingController.get().getEndPoint()));
     getContentResolver().notifyChange(NavigationContract.LIVE_NAVIGATION_DATA_URI, null);
 
     // Don't spend time on updating RemoteView if notifications are not allowed.

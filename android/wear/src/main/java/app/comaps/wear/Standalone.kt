@@ -1,6 +1,7 @@
 package app.comaps.wear
 
 import android.location.Location
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,16 @@ object Standalone {
     private var app: WearApp? = null
     private var searchId = 0L
 
+    /** The phone's running route, waiting to be continued here, and when it was last heard of. */
+    private var handover: NavState? = null
+    private var handoverAt = 0L
+
+    /** Takes what the phone last reported; a phone that stopped navigating withdraws the offer. */
+    fun offerHandover(phone: NavState) {
+        handover = phone.takeIf { it.active && !it.destinationLat.isNaN() }
+        handoverAt = SystemClock.elapsedRealtime()
+    }
+
     fun start(application: WearApp) {
         app = application
         if (ready) {
@@ -93,6 +104,7 @@ object Standalone {
             location = updated
             if (!RoutingController.get().isNavigating) {
                 checkRegion(updated)
+                takeOver()
                 return
             }
             if (Framework.nativeIsRouteFinished()) {
@@ -101,7 +113,7 @@ object Standalone {
             }
             val info = Framework.nativeGetRouteFollowingInfo() ?: return
             RoutingController.get().updateCachedRoutingInfo(info)
-            navigation = NavState.from(info, Router.get() == Router.Pedestrian)
+            navigation = NavState.from(info, Router.get(), null)
         }
     }
 
@@ -181,7 +193,19 @@ object Standalone {
         }
     }
 
-    fun navigateTo(target: SearchResult) {
+    fun navigateTo(target: SearchResult) = routeTo(target.name, target.lat, target.lon)
+
+    private fun takeOver() {
+        val phone = handover ?: return
+        if (missing != null || building) return
+        handover = null
+        if (SystemClock.elapsedRealtime() - handoverAt > HANDOVER_VALID_MS) return
+        // Transit and ruler routes have no turns to show.
+        router = Router.entries.getOrNull(phone.router)?.takeIf { it in HANDOVER_ROUTERS } ?: return
+        routeTo("", phone.destinationLat, phone.destinationLon)
+    }
+
+    private fun routeTo(name: String, lat: Double, lon: Double) {
         val at = location ?: return
         SearchEngine.INSTANCE.cancel()
         searching = false
@@ -191,10 +215,12 @@ object Standalone {
             FeatureId.EMPTY, MapObject.MY_POSITION, "", "", at.latitude, at.longitude
         )
         val to = MapObject.createMapObject(
-            FeatureId.EMPTY, MapObject.SEARCH, target.name, "", target.lat, target.lon
+            FeatureId.EMPTY, MapObject.SEARCH, name, "", lat, lon
         )
         RoutingController.get().prepare(from, to, router)
     }
+
+    val locationHelper get() = app?.engine?.locationHelper
 
     fun stopNavigation() {
         building = false
@@ -221,7 +247,7 @@ object Standalone {
                 building = false
                 RoutingController.get().start()
                 navigation = Framework.nativeGetRouteFollowingInfo()
-                    ?.let { NavState.from(it, Router.get() == Router.Pedestrian) }
+                    ?.let { NavState.from(it, Router.get(), null) }
                     ?: NavState.IDLE
             }
         }
@@ -241,6 +267,8 @@ object Standalone {
 
     private const val TAG = "Standalone"
     private const val MAX_RESULTS = 15
+    private const val HANDOVER_VALID_MS = 10 * 60 * 1000L
+    private val HANDOVER_ROUTERS = setOf(Router.Vehicle, Router.Pedestrian, Router.Bicycle)
     private const val WORLD = ""
     private const val WORLD_NAME = "World map"
     private val PRESENT = setOf(CountryItem.STATUS_DONE, CountryItem.STATUS_UPDATABLE)

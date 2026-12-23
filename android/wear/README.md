@@ -9,8 +9,19 @@ Turn arrows, distance and vibration on the wrist. Two modes, chosen on the watch
 3. Start navigation on the phone, open CoMaps on the watch and choose **Phone**.
 
 The phone only listens while navigation runs. It sends turn, distance, street, remaining
-distance and time over Bluetooth RFCOMM, and reads nothing from the watch.
+distance, time and the destination over Bluetooth RFCOMM, and reads nothing from the watch.
 Any paired Bluetooth device can connect while the setting is on.
+
+## Map view
+
+On watch mode only: within 200 m of a turn the arrow gives way to the CoMaps map, drawn by the same renderer as on the
+phone. Tap the turn badge at the top to go back to the arrow, or tap the arrow to see the map earlier.
+
+## Hand over
+
+While the phone navigates, open **Phone** on the watch, then switch to **On watch**: the watch routes to the same
+destination by itself, with the same travel mode (car, foot or bike). Intermediate stops are not handed over.
+The offer lasts 10 minutes after the phone was last heard.
 
 ## On watch (standalone)
 

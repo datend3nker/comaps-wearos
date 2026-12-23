@@ -15,7 +15,7 @@ public class NavStateTest
   @Test
   public void survivesTheWire() throws IOException
   {
-    final NavState sent = new NavState(true, false, 5, 2, "120", 0, "3.4", 1, 540, "Färbergraben");
+    final NavState sent = new NavState(true, 2, 5, 2, "120", 0, "3.4", 1, 540, "Färbergraben", 47.14, 9.52);
     final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     sent.write(new DataOutputStream(bytes));
     final NavState got = NavState.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())));
@@ -27,6 +27,9 @@ public class NavStateTest
     assertEquals(sent.targetUnits, got.targetUnits);
     assertEquals(sent.secondsLeft, got.secondsLeft);
     assertEquals(sent.street, got.street);
+    assertEquals(sent.router, got.router);
+    assertEquals(sent.destinationLat, got.destinationLat, 0);
+    assertEquals(sent.destinationLon, got.destinationLon, 0);
   }
 
   @Test
