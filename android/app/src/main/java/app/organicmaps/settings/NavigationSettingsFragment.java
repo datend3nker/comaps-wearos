@@ -1,4 +1,7 @@
 package app.organicmaps.settings;
+import android.Manifest;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -19,6 +22,9 @@ import app.organicmaps.util.Utils;
 @Keep
 public class NavigationSettingsFragment extends BaseXmlSettingsFragment
 {
+  private final ActivityResultLauncher<String> mBluetoothPermission =
+      registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {});
+
   @Override
   protected int getXmlResources()
   {
@@ -35,6 +41,7 @@ public class NavigationSettingsFragment extends BaseXmlSettingsFragment
     initAutoZoomPrefsCallbacks();
     initAndroidAutoSupportPrefsCallback();
     initAutoRerouteCallback();
+    initWearLinkCallback();
   }
 
   @Override
@@ -79,6 +86,16 @@ public class NavigationSettingsFragment extends BaseXmlSettingsFragment
 
     autoReroutePref.setOnPreferenceChangeListener((preference, value) -> {
       Framework.nativeSetAutoReroute((boolean) value);
+      return true;
+    });
+  }
+
+  private void initWearLinkCallback()
+  {
+    getPreference(getString(R.string.pref_wear_link)).setOnPreferenceChangeListener((preference, value) -> {
+      // The switch stays on if this is denied: the server then keeps waiting for the permission.
+      if ((boolean) value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        mBluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT);
       return true;
     });
   }

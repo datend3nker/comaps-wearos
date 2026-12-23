@@ -57,5 +57,12 @@
     android:summary="@string/pref_enable_auto_reroute_description"
     android:widgetLayout="@layout/preference_switch"
     app:singleLineTitle="false" />
+  <SwitchPreferenceCompat
+    android:defaultValue="false"
+    android:key="@string/pref_wear_link"
+    android:title="@string/pref_wear_link_title"
+    android:summary="@string/pref_wear_link_summary"
+    android:widgetLayout="@layout/preference_switch"
+    app:singleLineTitle="false" />
 
 </androidx.preference.PreferenceScreen>

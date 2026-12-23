@@ -1,3 +1,24 @@
 <resources>
     <string name="app_name">CoMaps Wear</string>
+    <string name="mode_companion">Phone</string>
+    <string name="mode_companion_hint">Arrows from phone</string>
+    <string name="mode_standalone">On watch</string>
+    <string name="mode_standalone_hint">Own maps and GPS</string>
+    <string name="companion_waiting">Looking for phone. Start navigation in CoMaps.</string>
+    <string name="companion_idle">No navigation running on phone</string>
+    <string name="permission_needed">A permission is needed</string>
+    <string name="allow">Allow</string>
+    <string name="next_turn">Next turn</string>
+    <string name="stop">Stop</string>
+    <string name="engine_starting">Starting CoMaps…</string>
+    <string name="routing">Finding route…</string>
+    <string name="waiting_gps">Waiting for GPS…</string>
+    <string name="map_needed">Map needed: %1$s</string>
+    <string name="download">Download</string>
+    <string name="downloading">%1$s\n%2$d %%</string>
+    <string name="download_failed">Download failed: %1$s</string>
+    <string name="search_hint">Where to?</string>
+    <string name="walk">Walking</string>
+    <string name="bike">Cycling</string>
+    <string name="car">Driving</string>
 </resources>

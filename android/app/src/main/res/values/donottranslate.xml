@@ -27,6 +27,7 @@
   <string name="prefs_routing" translatable="false">RoutingOptions</string>
   <string name="pref_autodownload" translatable="false">AutoDownloadMap</string>
   <string name="pref_3d" translatable="false">3D</string>
+  <string name="pref_wear_link" translatable="false">WearLink</string>
   <string name="pref_3d_buildings" translatable="false">3DBuildings</string>
   <string name="pref_osm_profile" translatable="false">Osm profile</string>
   <string name="pref_auto_zoom" translatable="false">AutoZoom</string>
