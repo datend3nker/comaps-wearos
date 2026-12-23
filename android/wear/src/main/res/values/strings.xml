@@ -22,4 +22,9 @@
     <string name="walk">Walking</string>
     <string name="bike">Cycling</string>
     <string name="car">Driving</string>
+    <string name="navigation">Navigation</string>
+    <string name="saved_places">Saved places</string>
+    <string name="to_phone">To phone</string>
+    <string name="sent_to_phone">Sent to phone</string>
+    <string name="phone_unreachable">Phone not reachable</string>
 </resources>

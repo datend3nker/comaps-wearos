@@ -8,9 +8,9 @@ Turn arrows, distance and vibration on the wrist. Two modes, chosen on the watch
 2. Pair the watch with the phone over Bluetooth.
 3. Start navigation on the phone, open CoMaps on the watch and choose **Phone**.
 
-The phone only listens while navigation runs. It sends turn, distance, street, remaining
-distance, time and the destination over Bluetooth RFCOMM, and reads nothing from the watch.
-Any paired Bluetooth device can connect while the setting is on.
+The phone listens while the setting is on and the app is alive (open, or navigating). It sends turn,
+distance, street, remaining distance, time, the destination and your bookmarks (at most 100) over Bluetooth
+RFCOMM, and accepts route requests from the watch. Any paired Bluetooth device can do both while the setting is on.
 
 ## Map view
 
@@ -23,9 +23,17 @@ While the phone navigates, open **Phone** on the watch, then switch to **On watc
 destination by itself, with the same travel mode (car, foot or bike). Intermediate stops are not handed over.
 The offer lasts 10 minutes after the phone was last heard.
 
+Back to the phone: **To phone** below the arrow on the watch. The phone plans the route and you press Start there.
+If CoMaps is not on screen, a notification asks you to tap it. The watch keeps navigating until you press **Stop**.
+
+## Saved places
+
+The watch lists the phone's bookmarks under the search button, nearest first, and keeps them for use without the
+phone. One way only: the watch cannot add or delete bookmarks.
+
 ## On watch (standalone)
 
-The watch runs the CoMaps engine without drawing a map: it downloads the World maps
+The watch runs the CoMaps engine: it downloads the World maps
 (about 60 MB) and the region you are in, searches offline and routes from its own GPS.
 
 ## Build and test
@@ -45,7 +53,6 @@ A debug build on an emulator also drives along a standalone route by itself.
 
 ## Known limits
 
-- Never run on real hardware yet, so Bluetooth is untested.
-- Standalone has no foreground service: keep the app open (the screen stays on while navigating).
-- No map drawing, voice guidance, stops, or route options on the watch.
+- Two equal manoeuvres in a row on the same street buzz only once.
+- No map in Phone mode, voice guidance, stops, or route options on the watch.
 - Watch strings are English only.

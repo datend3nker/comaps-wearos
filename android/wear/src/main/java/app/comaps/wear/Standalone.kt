@@ -21,6 +21,7 @@ import app.organicmaps.sdk.search.SearchEngine
 import app.organicmaps.sdk.search.SearchListener
 import app.organicmaps.sdk.search.SearchResult
 import app.organicmaps.sdk.wear.NavState
+import app.organicmaps.sdk.wear.Place
 
 /** A map region that has to be on the watch before it can search or route there. */
 data class Region(val id: String, val name: String, val percent: Int?, val failed: Boolean)
@@ -51,6 +52,16 @@ object Standalone {
     var router by mutableStateOf(Router.Pedestrian)
 
     private var app: WearApp? = null
+
+    /** Whether the screen is in front, so GPS is wanted even without a route. */
+    private var shown = false
+
+    /** [missing] is what the last route needs, not the map for the current position. */
+    private var missingForRoute = false
+
+    /** Where the current or requested route ends. */
+    var destination: Place? = null
+        private set
     private var searchId = 0L
 
     /** The phone's running route, waiting to be continued here, and when it was last heard of. */
@@ -65,6 +76,7 @@ object Standalone {
 
     fun start(application: WearApp) {
         app = application
+        shown = true
         if (ready) {
             resume()
             return
@@ -86,6 +98,7 @@ object Standalone {
 
     /** Listens for positions. Needs the location permission. */
     private fun resume() {
+        if (!shown && navigation == null && !building) return
         val helper = app?.engine?.locationHelper ?: return
         helper.addListener(listener)
         if (!helper.isActive) helper.start()
@@ -93,6 +106,11 @@ object Standalone {
 
     /** Stops GPS when the screen is left, unless a route is being followed. */
     fun pause() {
+        shown = false
+        releaseLocation()
+    }
+
+    private fun releaseLocation() {
         val helper = app?.engine?.takeIf { ready }?.locationHelper ?: return
         if (navigation != null || building) return
         helper.removeListener(listener)
@@ -118,7 +136,8 @@ object Standalone {
     }
 
     private fun checkRegion(at: Location) {
-        if (missing?.id == WORLD) return
+        // GPS updates must not take away the download a route asked for.
+        if (missing?.id == WORLD || missingForRoute) return
         val id = MapManager.nativeFindCountry(at.latitude, at.longitude)
         if (id.isNullOrEmpty() || MapManager.nativeGetStatus(id) in PRESENT) {
             if (missing?.percent == null) missing = null
@@ -133,6 +152,11 @@ object Standalone {
         // The button said so: the engine otherwise refuses to download over mobile data.
         if (ConnectionState.INSTANCE.isMobileConnected) MapManager.nativeEnableDownloadOn3g()
         if (region.id == WORLD) downloadWorld() else MapManager.startDownload(region.id)
+    }
+
+    fun dismissMissing() {
+        missing = null
+        missingForRoute = false
     }
 
     /** The engine needs the world overview maps before it can fetch any region. */
@@ -159,7 +183,7 @@ object Standalone {
             val region = missing ?: return
             val change = data.lastOrNull { it.countryId == region.id } ?: return
             when (change.newStatus) {
-                CountryItem.STATUS_DONE -> missing = null
+                CountryItem.STATUS_DONE -> dismissMissing()
                 CountryItem.STATUS_FAILED -> missing = region.copy(percent = null, failed = true)
             }
         }
@@ -189,11 +213,13 @@ object Standalone {
         }
 
         override fun onResultsEnd(timestamp: Long) {
-            if (timestamp == searchId) searching = false
+            if (timestamp != searchId) return
+            searching = false
+            if (this@Standalone.results.isEmpty()) error = "Nothing found"
         }
     }
 
-    fun navigateTo(target: SearchResult) = routeTo(target.name, target.lat, target.lon)
+    fun navigateTo(name: String, lat: Double, lon: Double) = routeTo(name, lat, lon)
 
     private fun takeOver() {
         val phone = handover ?: return
@@ -211,6 +237,9 @@ object Standalone {
         searching = false
         error = null
         building = true
+        destination = Place(name, lat, lon)
+        // Now, while on screen: the route may be ready only after the user looked away.
+        app?.let(NavigationKeepAlive::start)
         val from = MapObject.createMapObject(
             FeatureId.EMPTY, MapObject.MY_POSITION, "", "", at.latitude, at.longitude
         )
@@ -228,6 +257,8 @@ object Standalone {
         results = emptyList()
         app?.engine?.locationHelper?.restartWithNewMode()
         RoutingController.get().cancel()
+        app?.let(NavigationKeepAlive::stop)
+        if (!shown) releaseLocation()
     }
 
     /** Debug builds on an emulator: drives along the built route instead of waiting for GPS. */
@@ -255,13 +286,20 @@ object Standalone {
         override fun onCommonBuildError(lastResultCode: Int, lastMissingMaps: Array<String>) {
             building = false
             val needed = lastMissingMaps.firstOrNull()
-            if (needed != null) missing = Region(needed, MapManager.nativeGetName(needed), null, false)
+            if (needed != null) {
+                missing = Region(needed, MapManager.nativeGetName(needed), null, false)
+                missingForRoute = true
+            }
             error = if (lastResultCode == ResultCodes.NEED_MORE_MAPS) "A map is missing" else "No route found"
+            app?.let(NavigationKeepAlive::stop)
+            if (!shown) releaseLocation()
         }
 
         override fun onDrivingOptionsBuildError() {
             building = false
             error = "No route with these driving options"
+            app?.let(NavigationKeepAlive::stop)
+            if (!shown) releaseLocation()
         }
     }
 

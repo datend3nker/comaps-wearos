@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.Collections;
 import org.junit.Test;
 
 public class NavStateTest
@@ -33,9 +34,37 @@ public class NavStateTest
   }
 
   @Test
-  public void rejectsForeignVersion()
+  public void rejectsForeignVersion() throws IOException
   {
-    final DataInputStream in = new DataInputStream(new ByteArrayInputStream(new byte[] {99, 0, 0}));
-    assertThrows(IOException.class, () -> NavState.read(in));
+    // A complete frame, so that only the version can be the reason.
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    NavState.IDLE.write(new DataOutputStream(bytes));
+    final byte[] frame = bytes.toByteArray();
+    frame[0] = 99;
+    assertThrows(IOException.class, () -> NavState.read(new DataInputStream(new ByteArrayInputStream(frame))));
+  }
+
+  @Test
+  public void placesAndRouteRequestSurviveTheWire() throws IOException
+  {
+    final Place cafe = new Place("Café", 47.14, 9.52);
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    Place.writeList(new DataOutputStream(bytes), Collections.singletonList(cafe));
+    new RouteRequest(1, cafe).write(new DataOutputStream(bytes));
+    final DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()));
+
+    assertEquals(Collections.singletonList(cafe), Place.readList(in));
+    final RouteRequest request = RouteRequest.read(in);
+    assertEquals(1, request.router);
+    assertEquals(cafe, request.destination);
+  }
+
+  @Test
+  public void rejectsImpossiblePosition() throws IOException
+  {
+    final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    new RouteRequest(0, new Place("x", Double.NaN, 9.52)).write(new DataOutputStream(bytes));
+    assertThrows(IOException.class,
+                 () -> RouteRequest.read(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray()))));
   }
 }
