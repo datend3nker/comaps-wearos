@@ -217,6 +217,12 @@ void Framework::OnLocationUpdate(GpsInfo const & info)
 
   m_routingManager.OnLocationUpdate(rInfo);
 
+#ifdef OMIM_OS_ANDROID
+  // The renderer reports the user's position. Without one (on a watch) routing still has to know it.
+  if (!IsDrapeEngineCreated())
+    OnUserPositionChanged(mercator::FromLatLon(rInfo.m_latitude, rInfo.m_longitude), true /* hasPosition */);
+#endif
+
   bool const isRoutingActive = m_routingManager.IsRoutingActive();
 
   if (m_wasRoutingActive != isRoutingActive)
@@ -3647,7 +3653,8 @@ void Framework::OnRouteFollow(routing::RouterType type)
   // TODO. We need to sync two enums VehicleType and RouterType to be able to pass
   // GetRoutingSettings(type).m_matchRoute to the FollowRoute() instead of |isPedestrianRoute|.
   // |isArrowGlued| parameter fully corresponds to |m_matchRoute| in RoutingSettings.
-  m_drapeEngine->FollowRoute(scale, scale3d, enableAutoZoom, !isPedestrianRoute /* isArrowGlued */, allowRouteRotation);
+  if (m_drapeEngine)
+    m_drapeEngine->FollowRoute(scale, scale3d, enableAutoZoom, !isPedestrianRoute /* isArrowGlued */, allowRouteRotation);
   Refresh3dMode();
 }
 

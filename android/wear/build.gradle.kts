@@ -28,6 +28,11 @@ android {
         }
     }
 
+    // The engine reads its data straight from the APK and can't read compressed entries (see :app).
+    androidResources {
+        noCompress += listOf("txt", "bin", "html", "png", "json", "mwm", "ttf", "sdf", "ui", "config", "csv", "spv", "obj")
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -42,6 +47,7 @@ android {
 
 dependencies {
     implementation(project(":sdk"))
+    implementation(libs.androidx.wear.input)
     coreLibraryDesugaring(libs.android.tools.desugar)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

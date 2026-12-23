@@ -1,9 +1,12 @@
 package app.comaps.wear
 
+import androidx.wear.input.RemoteInputIntentHelper
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.app.RemoteInput
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,32 +14,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,10 +41,13 @@ import androidx.wear.compose.material.Text
 import app.organicmaps.sdk.Router
 import app.organicmaps.sdk.routing.CarDirection
 import app.organicmaps.sdk.routing.PedestrianTurnDirection
+import app.organicmaps.sdk.util.ConnectionState
 import app.organicmaps.sdk.util.Distance
 import app.organicmaps.sdk.wear.NavState
 import app.organicmaps.sdk.wear.WearLink
 import app.organicmaps.sdk.R as SdkR
+
+private const val QUERY = "query"
 
 /** Keeps the screen on for as long as this is shown. */
 @Composable
@@ -177,10 +171,17 @@ fun StandaloneScreen() {
 
         engine.location == null -> Message(stringResource(R.string.waiting_gps), busy = true)
         missing != null -> when {
-            missing.percent != null -> Message(stringResource(R.string.downloading, missing.name, missing.percent), busy = true)
+            missing.percent != null -> {
+                KeepScreenOn()
+                Message(stringResource(R.string.downloading, missing.name, missing.percent), busy = true)
+            }
+
             else -> Message(
                 stringResource(if (missing.failed) R.string.download_failed else R.string.map_needed, missing.name),
-                action = stringResource(R.string.download), onAction = engine::download
+                action = stringResource(
+                    if (ConnectionState.INSTANCE.isMobileConnected) R.string.download_mobile else R.string.download
+                ),
+                onAction = engine::download
             )
         }
 
@@ -191,36 +192,20 @@ fun StandaloneScreen() {
 @Composable
 private fun DestinationScreen() {
     val engine = Standalone
-    val focus = LocalFocusManager.current
-    var query by rememberSaveable { mutableStateOf("") }
     val label = stringResource(R.string.search_hint)
+    // The system's input screen: keyboard or voice.
+    val input = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.let { RemoteInput.getResultsFromIntent(it) }?.getCharSequence(QUERY)
+            ?.let { engine.search(it.toString()) }
+    }
+    val ask = {
+        val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
+        RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(RemoteInput.Builder(QUERY).setLabel(label).build()))
+        input.launch(intent)
+    }
 
     ScalingLazyColumn(modifier = Modifier.fillMaxSize()) {
-        item {
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center),
-                cursorBrush = SolidColor(Color.White),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    focus.clearFocus()
-                    engine.search(query)
-                }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF303030), RoundedCornerShape(24.dp))
-                    .padding(12.dp)
-                    .semantics { contentDescription = label },
-                decorationBox = { field ->
-                    Box(contentAlignment = Alignment.Center) {
-                        if (query.isEmpty()) Text(label, color = Color.LightGray)
-                        field()
-                    }
-                }
-            )
-        }
+        item { Choice(label, ask) }
         item {
             val routers = remember { listOf(Router.Pedestrian, Router.Bicycle, Router.Vehicle) }
             val names = listOf(R.string.walk, R.string.bike, R.string.car)
