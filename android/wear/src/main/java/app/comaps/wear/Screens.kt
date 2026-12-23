@@ -4,6 +4,7 @@ import androidx.wear.input.RemoteInputIntentHelper
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.app.RemoteInput
+import android.location.Location
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.foundation.Image
@@ -57,6 +58,7 @@ import app.organicmaps.sdk.routing.PedestrianTurnDirection
 import app.organicmaps.sdk.util.ConnectionState
 import app.organicmaps.sdk.util.Distance
 import app.organicmaps.sdk.wear.NavState
+import app.organicmaps.sdk.wear.Place
 import app.organicmaps.sdk.wear.WearLink
 import app.organicmaps.sdk.R as SdkR
 
@@ -80,7 +82,12 @@ private fun distance(value: String, units: Int): String {
 
 /** The arrow screen, shared by both modes. Buzzes when the next manoeuvre changes. */
 @Composable
-fun NavScreen(state: NavState, onStop: (() -> Unit)? = null, locationHelper: LocationHelper? = null) {
+fun NavScreen(
+    state: NavState,
+    onStop: (() -> Unit)? = null,
+    locationHelper: LocationHelper? = null,
+    toPhone: (() -> Unit)? = null,
+) {
     KeepScreenOn()
     val context = LocalContext.current
     LaunchedEffect(state.turn, state.street, state.exitNum) {
@@ -90,18 +97,19 @@ fun NavScreen(state: NavState, onStop: (() -> Unit)? = null, locationHelper: Loc
     // The map takes over close to a turn; a tap flips between map and arrow until the next turn.
     val near = state.turnUnits == Distance.Units.Meters.ordinal &&
         (state.turnDistance.toIntOrNull() ?: Int.MAX_VALUE) <= MAP_WITHIN_M
-    var flipped by remember(state.turn, state.street, state.exitNum) { mutableStateOf(false) }
+    // What the user tapped wins until the next turn; before that the distance decides.
+    var chosenMap by remember(state.turn, state.street, state.exitNum) { mutableStateOf<Boolean?>(null) }
     val icon = if (state.pedestrian) PedestrianTurnDirection.entries.getOrNull(state.turn)?.turnRes
     else CarDirection.entries.getOrNull(state.turn)?.turnRes
 
     val turnIcon = painterResource(icon?.takeIf { it != 0 } ?: SdkR.drawable.ic_turn_straight)
-    if (locationHelper != null && near != flipped) {
+    if (locationHelper != null && (chosenMap ?: near)) {
         Box(Modifier.fillMaxSize()) {
             EngineMap(locationHelper)
             // The map takes touches itself, so only this strip switches back to the arrow.
             Row(
                 Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = 0.75f), CircleShape)
-                    .clickable { flipped = !flipped }.padding(horizontal = 14.dp, vertical = 6.dp),
+                    .clickable { chosenMap = false }.padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(turnIcon, stringResource(R.string.next_turn), Modifier.size(28.dp), colorFilter = ColorFilter.tint(Color.White))
@@ -112,7 +120,7 @@ fun NavScreen(state: NavState, onStop: (() -> Unit)? = null, locationHelper: Loc
         return
     }
     Column(
-        modifier = Modifier.fillMaxSize().clickable { flipped = !flipped }.padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxSize().clickable { chosenMap = true }.padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -132,11 +140,18 @@ fun NavScreen(state: NavState, onStop: (() -> Unit)? = null, locationHelper: Loc
             fontSize = 12.sp,
             color = Color.LightGray
         )
-        if (onStop != null) CompactChip(
-            onClick = onStop,
-            label = { Text(stringResource(R.string.stop)) },
-            colors = ChipDefaults.secondaryChipColors()
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (onStop != null) CompactChip(
+                onClick = onStop,
+                label = { Text(stringResource(R.string.stop)) },
+                colors = ChipDefaults.secondaryChipColors()
+            )
+            if (toPhone != null) CompactChip(
+                onClick = toPhone,
+                label = { Text(stringResource(R.string.to_phone)) },
+                colors = ChipDefaults.secondaryChipColors()
+            )
+        }
     }
 }
 
@@ -208,13 +223,13 @@ fun CompanionScreen(state: NavState?) {
 }
 
 @Composable
-fun StandaloneScreen() {
+fun StandaloneScreen(toPhone: (() -> Unit)? = null) {
     val engine = Standalone
     val navigation = engine.navigation
     val missing = engine.missing
     when {
         navigation != null -> Column {
-            NavScreen(navigation, engine::stopNavigation, engine.locationHelper)
+            NavScreen(navigation, engine::stopNavigation, engine.locationHelper, toPhone)
             if (BuildConfig.DEBUG && WearLink.isEmulator()) LaunchedEffect(Unit) { engine.simulate() }
         }
 
@@ -278,10 +293,31 @@ private fun DestinationScreen() {
             val details = result.description
             Choice(
                 result.name.ifEmpty { details?.localizedFeatureType.orEmpty() },
-                { engine.navigateTo(result) },
+                { engine.navigateTo(result.name, result.lat, result.lon) },
                 details?.let { "${it.distance.mDistanceStr} ${stringResource(it.distance.mUnits.mStringRes)} · ${it.region}" },
                 selected = false
             )
         }
+        // The phone's bookmarks, nearest first, until a search replaces them.
+        val at = engine.location
+        if (at != null && engine.results.isEmpty() && SavedPlaces.places.isNotEmpty()) {
+            item { Text(stringResource(R.string.saved_places), fontSize = 12.sp, color = Color.LightGray) }
+            val nearest = SavedPlaces.places.map { it to metersTo(at, it) }.sortedBy { it.second }
+            items(nearest.size) { index ->
+                val (place, meters) = nearest[index]
+                Choice(
+                    place.name,
+                    { engine.navigateTo(place.name, place.lat, place.lon) },
+                    if (meters < 1000) "${meters.toInt()} m" else "%.1f km".format(meters / 1000),
+                    selected = false
+                )
+            }
+        }
     }
+}
+
+private fun metersTo(from: Location, place: Place): Float {
+    val result = FloatArray(1)
+    Location.distanceBetween(from.latitude, from.longitude, place.lat, place.lon, result)
+    return result[0]
 }

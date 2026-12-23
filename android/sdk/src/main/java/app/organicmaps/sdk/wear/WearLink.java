@@ -4,8 +4,8 @@ import android.os.Build;
 import java.util.UUID;
 
 /**
- * Constants of the phone to watch link. The phone is the server and only ever sends {@link NavState}s;
- * it reads nothing from the watch.
+ * Constants of the phone to watch link. The phone is the server. It sends frames of a kind byte followed by a
+ * {@link NavState} or the saved places, and reads {@link RouteRequest}s from the watch.
  */
 public final class WearLink
 {
@@ -17,6 +17,10 @@ public final class WearLink
 
   /** The phone repeats the current state this often, so a silent link means a dead one. */
   public static final long HEARTBEAT_MS = 3000;
+
+  /** Kinds of frames the phone sends. */
+  public static final byte FRAME_NAVIGATION = 1;
+  public static final byte FRAME_PLACES = 2;
 
   public static boolean isEmulator()
   {

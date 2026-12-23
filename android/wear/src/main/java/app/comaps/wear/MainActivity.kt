@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import app.organicmaps.sdk.wear.NavState
+import app.organicmaps.sdk.wear.RouteRequest
 
 private enum class Mode { COMPANION, STANDALONE }
 
@@ -28,6 +30,7 @@ class MainActivity : ComponentActivity() {
     private var linkState by mutableStateOf<NavState?>(null)
     private lateinit var link: CompanionLink
     private var started = false
+    private var asked = false
 
     private val preferences by lazy { getSharedPreferences("wear", MODE_PRIVATE) }
 
@@ -36,16 +39,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        link = CompanionLink(this) { state ->
+        SavedPlaces.load(this)
+        link = CompanionLink(this, { state ->
             linkState = state
-            state?.let(Standalone::offerHandover)
-        }
+            // Once on switching over is enough: while on the watch, Stop must not bring the phone's route back.
+            if (mode == Mode.COMPANION) state?.let(Standalone::offerHandover)
+        }, { SavedPlaces.update(this, it) })
         mode = Mode.entries.firstOrNull { it.name == preferences.getString(KEY_MODE, null) }
 
         setContent {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 val current = mode
-                BackHandler(enabled = current != null) { select(null) }
+                BackHandler(enabled = current != null) {
+                    // Panning the map looks like the swipe back. Only the Stop button ends a route.
+                    if (current != Mode.STANDALONE || Standalone.navigation == null) select(null)
+                }
                 when {
                     current == null -> HomeScreen({ select(Mode.COMPANION) }, { select(Mode.STANDALONE) })
                     !granted -> Message(
@@ -54,7 +62,7 @@ class MainActivity : ComponentActivity() {
                     )
 
                     current == Mode.COMPANION -> CompanionScreen(linkState)
-                    else -> StandaloneScreen()
+                    else -> StandaloneScreen(toPhone = linkState?.let { ::sendToPhone })
                 }
             }
         }
@@ -65,12 +73,13 @@ class MainActivity : ComponentActivity() {
         started = true
         apply()
         val current = mode
-        if (current != null && !granted) permissionRequest.launch(permissions(current))
+        if (current != null) requestMissing(current)
     }
 
     override fun onStop() {
         started = false
         link.stop()
+        linkState = null
         Standalone.pause()
         super.onStop()
     }
@@ -78,6 +87,7 @@ class MainActivity : ComponentActivity() {
     private fun select(next: Mode?) {
         if (mode == Mode.STANDALONE && next != mode) {
             if (Standalone.navigation != null || Standalone.building) Standalone.stopNavigation()
+            Standalone.dismissMissing()
             Standalone.pause()
         }
         link.stop()
@@ -85,8 +95,32 @@ class MainActivity : ComponentActivity() {
         mode = next
         preferences.edit().putString(KEY_MODE, next?.name).apply()
         apply()
-        if (next != null && !granted) permissionRequest.launch(permissions(next))
+        if (next != null) requestMissing(next)
     }
+
+    private fun sendToPhone() {
+        val to = Standalone.destination ?: return
+        link.send(RouteRequest(Standalone.router.ordinal, to)) { sent ->
+            Toast.makeText(this, if (sent) R.string.sent_to_phone else R.string.phone_unreachable, Toast.LENGTH_SHORT)
+                .show()
+        }
+    }
+
+    /** Asks for what is needed, and once for what only adds to it. */
+    private fun requestMissing(of: Mode) {
+        val optional =
+            if (of == Mode.STANDALONE && !asked) permissions(Mode.COMPANION) + notificationPermission() else emptyArray()
+        asked = true
+        var wanted = (permissions(of) + optional).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        // Precise location is only offered when asked for together with the approximate one.
+        if (Manifest.permission.ACCESS_FINE_LOCATION in wanted)
+            wanted = (wanted + Manifest.permission.ACCESS_COARSE_LOCATION).distinct()
+        if (wanted.isNotEmpty()) permissionRequest.launch(wanted.toTypedArray())
+    }
+
+    private fun notificationPermission(): Array<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+        else emptyArray()
 
     private fun permissions(of: Mode): Array<String> = when (of) {
         Mode.STANDALONE -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -100,10 +134,10 @@ class MainActivity : ComponentActivity() {
         val current = mode ?: return
         granted = permissions(current).all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         if (!granted || !started) return
-        when (current) {
-            Mode.COMPANION -> link.start()
-            Mode.STANDALONE -> Standalone.start(application as WearApp)
-        }
+        // Also on the watch: bookmarks and the hand over to the phone. Optional there.
+        if (permissions(Mode.COMPANION).all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
+            link.start()
+        if (current == Mode.STANDALONE) Standalone.start(application as WearApp)
     }
 
     private companion object {

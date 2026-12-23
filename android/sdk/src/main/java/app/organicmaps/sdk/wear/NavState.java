@@ -18,7 +18,7 @@ import java.io.IOException;
  */
 public final class NavState
 {
-  static final byte VERSION = 4;
+  static final byte VERSION = 5;
 
   public static final NavState IDLE = new NavState(false, 0, 0, 0, "", 0, "", 0, 0, "", 0, 0);
 

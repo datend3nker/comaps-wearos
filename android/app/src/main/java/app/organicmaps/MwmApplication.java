@@ -15,6 +15,7 @@ import androidx.lifecycle.LifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ProcessLifecycleOwner;
 import androidx.preference.PreferenceManager;
+import app.organicmaps.wear.WearLinkServer;
 import app.organicmaps.background.OsmUploadWork;
 import app.organicmaps.crashhandler.CrashHandlerUtils;
 import app.organicmaps.downloader.DownloaderNotifier;
@@ -168,6 +169,7 @@ public class MwmApplication extends Application implements Application.ActivityL
       ThemeSwitcher.INSTANCE.initialize(this);
       ThemeSwitcher.INSTANCE.restart(false);
       ProcessLifecycleOwner.get().getLifecycle().addObserver(mProcessLifecycleObserver);
+      WearLinkServer.init(this);
       onComplete.run();
     });
   }

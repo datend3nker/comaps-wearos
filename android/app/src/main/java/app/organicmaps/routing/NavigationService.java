@@ -50,8 +50,6 @@ import app.organicmaps.util.Graphics;
 
 public class NavigationService extends Service implements LocationListener
 {
-  @Nullable
-  private WearLinkServer mWearLink;
 
   private static final String TAG = NavigationService.class.getSimpleName();
   private static final String STOP_NAVIGATION = "STOP_NAVIGATION";
@@ -187,11 +185,7 @@ public class NavigationService extends Service implements LocationListener
     mNotificationBuilder = null;
     mCarNotificationExtender = null;
     MwmApplication.from(this).getLocationHelper().removeListener(this);
-    if (mWearLink != null)
-    {
-      mWearLink.stop();
-      mWearLink = null;
-    }
+    WearLinkServer.publish(NavState.IDLE);
     TtsPlayer.INSTANCE.stop();
 
     // The notification is cancelled automatically by the system.
@@ -260,9 +254,6 @@ public class NavigationService extends Service implements LocationListener
     }
 
     // onStartCommand may run more than once per service instance.
-    if (mWearLink == null)
-      mWearLink = WearLinkServer.startIfEnabled(this);
-
     final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
 
     // Subscribe to location updates. This call is idempotent.
@@ -317,8 +308,7 @@ public class NavigationService extends Service implements LocationListener
       mPlayer.playback(R.raw.speed_cams_beep);
 
     RoutingController.get().updateCachedRoutingInfo(routingInfo);
-    if (mWearLink != null)
-      mWearLink.update(NavState.from(routingInfo, Router.get(), RoutingController.get().getEndPoint()));
+    WearLinkServer.publish(NavState.from(routingInfo, Router.get(), RoutingController.get().getEndPoint()));
     getContentResolver().notifyChange(NavigationContract.LIVE_NAVIGATION_DATA_URI, null);
 
     // Don't spend time on updating RemoteView if notifications are not allowed.
