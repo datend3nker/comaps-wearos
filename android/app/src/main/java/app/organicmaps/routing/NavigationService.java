@@ -32,6 +32,9 @@ import androidx.core.content.ContextCompat;
 import app.organicmaps.MwmActivity;
 import app.organicmaps.MwmApplication;
 import app.organicmaps.R;
+import app.organicmaps.sdk.Router;
+import app.organicmaps.sdk.wear.NavState;
+import app.organicmaps.wear.WearLinkServer;
 import app.organicmaps.provider.NavigationContract;
 import app.organicmaps.sdk.Framework;
 import app.organicmaps.sdk.location.LocationHelper;
@@ -47,6 +50,9 @@ import app.organicmaps.util.Graphics;
 
 public class NavigationService extends Service implements LocationListener
 {
+  @Nullable
+  private WearLinkServer mWearLink;
+
   private static final String TAG = NavigationService.class.getSimpleName();
   private static final String STOP_NAVIGATION = "STOP_NAVIGATION";
 
@@ -181,6 +187,11 @@ public class NavigationService extends Service implements LocationListener
     mNotificationBuilder = null;
     mCarNotificationExtender = null;
     MwmApplication.from(this).getLocationHelper().removeListener(this);
+    if (mWearLink != null)
+    {
+      mWearLink.stop();
+      mWearLink = null;
+    }
     TtsPlayer.INSTANCE.stop();
 
     // The notification is cancelled automatically by the system.
@@ -248,6 +259,10 @@ public class NavigationService extends Service implements LocationListener
         Logger.e(TAG, "Failed to promote the service to foreground", e);
     }
 
+    // onStartCommand may run more than once per service instance.
+    if (mWearLink == null)
+      mWearLink = WearLinkServer.startIfEnabled(this);
+
     final LocationHelper locationHelper = MwmApplication.from(this).getLocationHelper();
 
     // Subscribe to location updates. This call is idempotent.
@@ -302,6 +317,8 @@ public class NavigationService extends Service implements LocationListener
       mPlayer.playback(R.raw.speed_cams_beep);
 
     RoutingController.get().updateCachedRoutingInfo(routingInfo);
+    if (mWearLink != null)
+      mWearLink.update(NavState.from(routingInfo, Router.get() == Router.Pedestrian));
     getContentResolver().notifyChange(NavigationContract.LIVE_NAVIGATION_DATA_URI, null);
 
     // Don't spend time on updating RemoteView if notifications are not allowed.
