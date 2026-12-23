@@ -7,6 +7,16 @@ import android.app.RemoteInput
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.organicmaps.sdk.MapController
+import app.organicmaps.sdk.MapRenderingListener
+import app.organicmaps.sdk.MapView
+import app.organicmaps.sdk.location.LocationHelper
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +27,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,24 +80,45 @@ private fun distance(value: String, units: Int): String {
 
 /** The arrow screen, shared by both modes. Buzzes when the next manoeuvre changes. */
 @Composable
-fun NavScreen(state: NavState, onStop: (() -> Unit)? = null) {
+fun NavScreen(state: NavState, onStop: (() -> Unit)? = null, locationHelper: LocationHelper? = null) {
     KeepScreenOn()
     val context = LocalContext.current
     LaunchedEffect(state.turn, state.street, state.exitNum) {
         context.getSystemService(Vibrator::class.java)
             ?.vibrate(VibrationEffect.createOneShot(250, VibrationEffect.DEFAULT_AMPLITUDE))
     }
+    // The map takes over close to a turn; a tap flips between map and arrow until the next turn.
+    val near = state.turnUnits == Distance.Units.Meters.ordinal &&
+        (state.turnDistance.toIntOrNull() ?: Int.MAX_VALUE) <= MAP_WITHIN_M
+    var flipped by remember(state.turn, state.street, state.exitNum) { mutableStateOf(false) }
     val icon = if (state.pedestrian) PedestrianTurnDirection.entries.getOrNull(state.turn)?.turnRes
     else CarDirection.entries.getOrNull(state.turn)?.turnRes
 
+    val turnIcon = painterResource(icon?.takeIf { it != 0 } ?: SdkR.drawable.ic_turn_straight)
+    if (locationHelper != null && near != flipped) {
+        Box(Modifier.fillMaxSize()) {
+            EngineMap(locationHelper)
+            // The map takes touches itself, so only this strip switches back to the arrow.
+            Row(
+                Modifier.align(Alignment.TopCenter).background(Color.Black.copy(alpha = 0.75f), CircleShape)
+                    .clickable { flipped = !flipped }.padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(turnIcon, stringResource(R.string.next_turn), Modifier.size(28.dp), colorFilter = ColorFilter.tint(Color.White))
+                if (state.exitNum > 0) Text("${state.exitNum}", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(" " + distance(state.turnDistance, state.turnUnits), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        return
+    }
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxSize().clickable { flipped = !flipped }.padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(contentAlignment = Alignment.BottomEnd) {
             Image(
-                painter = painterResource(icon?.takeIf { it != 0 } ?: SdkR.drawable.ic_turn_straight),
+                painter = turnIcon,
                 contentDescription = stringResource(R.string.next_turn),
                 colorFilter = ColorFilter.tint(Color.White),
                 modifier = Modifier.size(72.dp)
@@ -104,6 +138,27 @@ fun NavScreen(state: NavState, onStop: (() -> Unit)? = null) {
             colors = ChipDefaults.secondaryChipColors()
         )
     }
+}
+
+private const val MAP_WITHIN_M = 200
+
+/** The CoMaps renderer itself, drawing the watch's own maps with the route and position. */
+@Composable
+private fun EngineMap(locationHelper: LocationHelper) {
+    val owner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val map = remember {
+        val view = MapView(context)
+        view to MapController(view, locationHelper, object : MapRenderingListener {}, null, false)
+    }
+    DisposableEffect(owner) {
+        owner.lifecycle.addObserver(map.second)
+        onDispose {
+            owner.lifecycle.removeObserver(map.second)
+            map.second.onPause(owner)
+        }
+    }
+    AndroidView({ map.first }, Modifier.fillMaxSize())
 }
 
 @Composable
@@ -159,7 +214,7 @@ fun StandaloneScreen() {
     val missing = engine.missing
     when {
         navigation != null -> Column {
-            NavScreen(navigation, engine::stopNavigation)
+            NavScreen(navigation, engine::stopNavigation, engine.locationHelper)
             if (BuildConfig.DEBUG && WearLink.isEmulator()) LaunchedEffect(Unit) { engine.simulate() }
         }
 

@@ -36,7 +36,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        link = CompanionLink(this) { linkState = it }
+        link = CompanionLink(this) { state ->
+            linkState = state
+            state?.let(Standalone::offerHandover)
+        }
         mode = Mode.entries.firstOrNull { it.name == preferences.getString(KEY_MODE, null) }
 
         setContent {
