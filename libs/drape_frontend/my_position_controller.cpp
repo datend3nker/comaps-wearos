@@ -1006,27 +1006,25 @@ void MyPositionController::EnableAutoZoomInRouting(bool enableAutoZoom)
 void MyPositionController::ActivateRouting(int zoomLevel, bool enableAutoZoom, bool isArrowGlued,
                                            bool allowRouteRotation)
 {
-  if (!m_isInRouting)
-  {
-    m_isInRouting = true;
-    m_isArrowGluedInRouting = isArrowGlued;
-    m_enableAutoZoomInRouting = enableAutoZoom;
-    m_preferRouteDirectionInRouting = allowRouteRotation;
+  // Also when already routing: a renderer created during navigation knows it routes, but still needs the zoom.
+  m_isInRouting = true;
+  m_isArrowGluedInRouting = isArrowGlued;
+  m_enableAutoZoomInRouting = enableAutoZoom;
+  m_preferRouteDirectionInRouting = allowRouteRotation;
 
-    if (m_preferredRoutingMode == location::Follow)
-    {
-      ChangeMode(location::Follow);
-      ChangeModelView(m_position, kDoNotChangeZoom);
-    }
-    else
-    {
-      ChangeMode(location::FollowAndRotate);
-      ChangeModelView(m_position, m_isRouteDirectionAssigned ? m_routeDirection : m_arrowDirection,
-                      GetRoutingRotationPixelCenter(), zoomLevel,
-                      [this](ref_ptr<Animation> anim) { UpdateViewport(kDoNotChangeZoom); });
-    }
-    ResetRoutingNotFollowTimer();
+  if (m_preferredRoutingMode == location::Follow)
+  {
+    ChangeMode(location::Follow);
+    ChangeModelView(m_position, kDoNotChangeZoom);
   }
+  else
+  {
+    ChangeMode(location::FollowAndRotate);
+    ChangeModelView(m_position, m_isRouteDirectionAssigned ? m_routeDirection : m_arrowDirection,
+                    GetRoutingRotationPixelCenter(), zoomLevel,
+                    [this](ref_ptr<Animation> anim) { UpdateViewport(kDoNotChangeZoom); });
+  }
+  ResetRoutingNotFollowTimer();
 }
 
 void MyPositionController::DeactivateRouting()

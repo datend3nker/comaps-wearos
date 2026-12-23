@@ -1648,6 +1648,10 @@ void Framework::CreateDrapeEngine(ref_ptr<dp::GraphicsContextFactory> contextFac
 
   InvalidateUserMarks();
 
+  // Navigation may have started before the renderer exists (on a watch), so it still has to be told to follow.
+  if (m_routingManager.IsRoutingActive() && m_routingManager.IsRoutingFollowing())
+    OnRouteFollow(m_routingManager.GetCurrentRouterType());
+
   m_transitManager.EnableTransitSchemeMode(CurrentMapModeHasTransitLines());
 
   // Show debug info if it's enabled in the config.
